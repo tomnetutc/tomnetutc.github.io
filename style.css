@@ -381,26 +381,54 @@ article .icon {
   position: relative;
 }
 
-.color-container {
+.products-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  padding: 2rem 0;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.details-container.color-container {
+  height: 250px; /* Fixed height for consistency */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1.5rem;
+  box-sizing: border-box;
   border-color: rgb(163, 163, 163);
   background: rgb(250, 250, 250);
-}
-
-.project-img {
   border-radius: 2rem;
-  width: 90%;
-  height: 90%;
+  border: rgb(53, 53, 53) 0.1rem solid;
 }
 
-.project-title {
-  margin: 1rem;
+.experience-sub-title.project-title {
+  margin: 0;
   color: black;
+  font-size: 1.5rem;
+  line-height: 1.3;
+  height: 60%; /* Controls title space */
+  overflow: hidden;
+  text-align: center;
+}
+
+.btn-container {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 40%; /* Controls button space */
+  align-items: center;
 }
 
 .project-btn {
   color: black;
   border-color: rgb(163, 163, 163);
+  padding: 0.8rem;
+  width: 6rem;
+  font-size: 0.9rem;
 }
+
 
 /* CONTACT */
 
