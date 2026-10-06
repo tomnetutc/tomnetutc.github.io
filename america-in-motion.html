@@ -1,0 +1,2276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>America in Motion: Population & VMT Dashboard 2.0</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy:#0f1e35; --navy2:#162847; --navy3:#1e3560;
+  --accent:#d94f1e; --accent2:#f07848;
+  --teal:#0a7c5c; --teal2:#12a57a;
+  --gold:#b8760a; --gold2:#e09a20;
+  --sky:#1565a8; --sky2:#2d84d4;
+  --purple:#5c3a9e; --purple2:#8258d4;
+  --text:#121a28; --text2:#3d4a5c; --text3:#6b7a90;
+  --border:#d8dce4; --surf:#f5f6f9; --white:#ffffff;
+  --pop1:#1565a8; --pop2:#12a57a; --pop3:#8a3090;
+  --vmt1:#b8760a; --vmt2:#c0392b; --vmt3:#5c3a9e;
+  --radius:10px; --radius-lg:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;color:var(--text);background:#eceef3;min-height:100vh;}
+
+/* HERO */
+.hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy3) 60%,#1a2f50 100%);color:white;padding:44px 28px 36px;position:relative;overflow:hidden;}
+.hero::before{content:'';position:absolute;right:-60px;top:-60px;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.03);pointer-events:none;}
+.hero::after{content:'';position:absolute;right:80px;bottom:-80px;width:260px;height:260px;border-radius:50%;background:rgba(255,255,255,.025);pointer-events:none;}
+.hero-inner{max-width:1100px;margin:0 auto;position:relative;}
+.eyebrow{font-size:10px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.38);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.eyebrow-line{flex:1;max-width:40px;height:1px;background:rgba(255,255,255,.18);}
+.hero h1{font-family:'DM Serif Display',serif;font-size:clamp(26px,3.8vw,44px);font-weight:400;line-height:1.15;margin-bottom:14px;max-width:680px;}
+.hero h1 em{font-style:italic;color:var(--accent2);}
+.hero-sub{font-size:15px;color:rgba(255,255,255,.58);max-width:560px;line-height:1.65;margin-bottom:28px;}
+.hero-stats{display:flex;gap:28px;flex-wrap:wrap;}
+.hstat{border-left:2px solid rgba(255,255,255,.15);padding-left:14px;}
+.hstat-val{font-size:22px;font-weight:600;color:white;line-height:1;}
+.hstat-lab{font-size:11px;color:rgba(255,255,255,.4);margin-top:4px;}
+
+/* TABS */
+.tabbar{background:var(--navy2);display:flex;gap:0;overflow-x:auto;position:sticky;top:0;z-index:200;border-bottom:1px solid rgba(255,255,255,.08);justify-content:center;}
+.tabbar-inner{max-width:1100px;width:100%;display:flex;align-items:stretch;}
+.tabbar::-webkit-scrollbar{height:3px;background:transparent;}
+.tabbar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:2px;}
+.tbtn{flex:none;height:50px;padding:0 22px;font-size:13px;font-weight:500;color:rgba(255,255,255,.45);background:none;border:none;cursor:pointer;border-bottom:3px solid transparent;transition:all .2s;letter-spacing:.01em;white-space:nowrap;}
+.tbtn:hover:not(.active){color:rgba(255,255,255,.78);}
+.tbtn.active{color:white;border-bottom-color:var(--accent2);}
+.tab-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.1);font-size:10px;margin-right:7px;}
+.tbtn.active .tab-num{background:var(--accent);}
+
+/* LAYOUT */
+.shell{max-width:1100px;margin:0 auto;padding:0 16px 80px;}
+.panel{display:none;}
+.panel.active{display:block;}
+
+/* CARDS */
+.card{background:var(--white);border-radius:var(--radius-lg);border:1px solid var(--border);margin:18px 0;overflow:hidden;}
+.card-head{padding:20px 24px 0;}
+.card-body{padding:20px 24px 24px;}
+.card-title{font-size:16px;font-weight:600;color:var(--navy);margin-bottom:3px;}
+.card-sub{font-size:12px;color:var(--text3);margin-bottom:16px;}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+@media(max-width:700px){.two-col,.three-col{grid-template-columns:1fr;}}
+
+/* CONTROLS */
+.ctrl-bar{background:var(--surf);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;}
+.cg{display:flex;flex-direction:column;gap:5px;}
+.cl{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);}
+.ctrl-bar select,.ctrl-bar input[type=text]{height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:white;color:var(--text);min-width:150px;}
+.rrow{display:flex;align-items:center;gap:8px;}
+.rrow input[type=range]{width:130px;}
+.rval{font-size:13px;font-weight:600;color:var(--navy);min-width:38px;}
+.pill-strip{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;}
+.gpill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:16px;font-size:12px;font-weight:500;border:1.5px solid;cursor:default;}
+.gpill .rx{cursor:pointer;opacity:.6;font-size:14px;line-height:1;}
+.gpill .rx:hover{opacity:1;}
+.p1{background:#e6f5f1;border-color:#0a7c5c;color:#065c42;}
+.p2{background:#e6eff8;border-color:#1565a8;color:#0c447c;}
+.p3{background:#fdf3e3;border-color:#b8760a;color:#7a4e07;}
+.addbtn{height:34px;padding:0 14px;background:var(--navy);color:white;border:none;border-radius:8px;font-size:13px;cursor:pointer;font-weight:500;}
+.addbtn:disabled{opacity:.35;cursor:default;}
+.mapbtn{height:34px;padding:0 14px;border:1px solid var(--border);border-radius:8px;font-size:13px;cursor:pointer;background:white;color:var(--text2);font-weight:500;}
+.mapbtn.active{background:var(--navy);color:white;border-color:var(--navy);}
+
+/* HIGHLIGHTS */
+.hl{border-left:3px solid var(--accent);background:#fdf2ee;border-radius:0 8px 8px 0;padding:12px 16px;margin:10px 0;font-size:13px;line-height:1.6;}
+.hl.teal{border-left-color:var(--teal);background:#e3f5f0;}
+.hl.gold{border-left-color:var(--gold);background:#fdf5e0;}
+.hl.navy{border-left-color:var(--navy);background:#e8edf5;}
+.hl.purple{border-left-color:var(--purple);background:#f0ecfa;}
+.hl-lab{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--accent);margin-bottom:3px;}
+.hl.teal .hl-lab{color:var(--teal);}
+.hl.gold .hl-lab{color:var(--gold);}
+.hl.navy .hl-lab{color:var(--navy);}
+.hl.purple .hl-lab{color:var(--purple);}
+.hl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0;}
+
+/* STAT CARDS */
+.scard{background:var(--surf);border-radius:8px;padding:14px 16px;}
+.scard-lab{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px;}
+.scard-val{font-size:20px;font-weight:600;color:var(--navy);}
+.scard-sub{font-size:11px;color:var(--text3);margin-top:2px;}
+
+/* LEGEND */
+.leg-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px;font-size:12px;color:var(--text2);}
+.leg-item{display:flex;align-items:center;gap:5px;}
+.leg-sq{width:10px;height:10px;border-radius:2px;}
+
+/* CHARTS */
+.chart-wrap{position:relative;width:100%;}
+
+/* MAP */
+.map-shell{width:100%;background:var(--surf);border-radius:10px;overflow:hidden;position:relative;}
+.map-legend{position:absolute;bottom:12px;left:16px;background:rgba(255,255,255,.92);border-radius:6px;padding:8px 12px;font-size:11px;color:var(--text2);border:1px solid var(--border);}
+.map-legend-title{font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px;color:var(--text3);}
+.map-leg-bar{display:flex;align-items:center;gap:6px;margin-top:4px;}
+.map-leg-grad{width:100px;height:10px;border-radius:3px;}
+.map-leg-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);}
+.map-tooltip{position:absolute;background:var(--navy);color:white;padding:8px 12px;border-radius:8px;font-size:12px;pointer-events:none;display:none;z-index:100;max-width:200px;line-height:1.5;}
+.map-controls{display:flex;gap:6px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);background:white;}
+
+/* RATIO section */
+.ratio-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:11px;font-weight:600;}
+.rb-high{background:#fdf5e0;color:var(--gold);border:1px solid #e8c86a;}
+.rb-mid{background:#e3f5f0;color:var(--teal);border:1px solid #8acfbe;}
+.rb-low{background:#fdf2ee;color:var(--accent);border:1px solid #f5bfaf;}
+
+/* DIVIDER */
+.divider{height:1px;background:var(--border);margin:20px 0;}
+.section-head{font-size:14px;font-weight:600;color:var(--navy2);margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+.section-head::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+/* CSV DOWNLOAD BUTTON */
+.csv-btn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 12px;border:1px solid var(--border);border-radius:7px;font-size:11px;font-weight:500;color:var(--text3);background:white;cursor:pointer;transition:all .15s;}
+.csv-btn:hover{background:var(--navy);color:white;border-color:var(--navy);}
+.csv-btn svg{width:12px;height:12px;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+
+<!-- PERMANENT HERO BANNER -->
+<div style="background:linear-gradient(135deg,#0a1628 0%,#0f2348 35%,#162f5e 65%,#1a3a6e 100%);color:white;padding:44px 32px 38px;position:relative;overflow:hidden;">
+  <div style="position:absolute;top:-80px;right:-60px;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(100,160,255,.09) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="position:absolute;bottom:-100px;left:8%;width:580px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(200,90,30,.07) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="position:absolute;top:20px;right:200px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.03) 0%,transparent 70%);pointer-events:none;"></div>
+  <div style="max-width:1100px;margin:0 auto;position:relative;">
+    <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:30px;padding:5px 16px;font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.55);margin-bottom:18px;">
+      <span style="width:6px;height:6px;border-radius:50%;background:#f07848;display:inline-block;animation:hpulse 2s infinite;"></span>
+      Interactive Data Dashboard &nbsp;·&nbsp; Version 7.0
+    </div>
+    <h1 style="font-family:'DM Serif Display',serif;font-size:clamp(26px,3.8vw,46px);font-weight:400;line-height:1.13;margin-bottom:14px;max-width:700px;">
+      America in Motion:<br><em style="font-style:italic;color:#f07848;">Population &amp; Miles Traveled</em><br>
+      <span style="font-size:clamp(18px,2.4vw,28px);color:rgba(255,255,255,.7);font-style:normal;">2010&ndash;2025</span>
+    </h1>
+    <p style="font-size:15px;color:rgba(255,255,255,.55);max-width:580px;line-height:1.7;margin-bottom:32px;">16 years of demographic growth, driving behavior, and road network capacity across all 50 states and Washington D.C. &mdash; from pre-pandemic expansion to COVID disruption and the road to recovery.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:16px;">
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">342<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">M</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">Population 2025</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">3.31<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">T mi</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">Miles Driven 2025</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">8.87<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">M LM</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">Lane Miles 2024</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">+10.5<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">%</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">Pop Growth 2010&ndash;25</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">+11.6<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">%</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">VMT Growth 2010&ndash;25</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">+3.3<span style="font-size:13px;font-weight:400;color:rgba(255,255,255,.45);">%</span></div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">LM Growth 2010&ndash;24</div>
+      </div>
+      <div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.11);border-radius:10px;padding:14px 20px;min-width:110px;">
+        <div style="font-size:24px;font-weight:700;color:white;line-height:1;">51</div>
+        <div style="font-size:10px;color:rgba(255,255,255,.38);text-transform:uppercase;letter-spacing:.08em;margin-top:3px;">Geographies</div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+@keyframes hpulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.45;transform:scale(1.5);}}
+</style>
+
+<div class="tabbar">
+  <div class="tabbar-inner">
+    <button class="tbtn active" onclick="switchTab(0)"><span class="tab-num">⌂</span>Home</button>
+    <button class="tbtn" onclick="switchTab(1)"><span class="tab-num">1</span>Trends &amp; Indexed</button>
+    <button class="tbtn" onclick="switchTab(2)"><span class="tab-num">2</span>Per Capita</button>
+    <button class="tbtn" onclick="switchTab(3)"><span class="tab-num">3</span>State Comparison</button>
+    <button class="tbtn" onclick="switchTab(4)"><span class="tab-num">4</span>Scatter Plot</button>
+    <button class="tbtn" onclick="switchTab(5)" style="margin-left:auto"><span class="tab-num" style="background:rgba(255,255,255,.15)">ℹ</span>About</button>
+  </div>
+</div>
+
+<div class="shell">
+
+<!-- ====== TAB 0: HOME ====== -->
+<div class="panel active" id="p0">
+
+<style>
+/* home-hero styles removed */
+
+.tab-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:24px 0 0;}
+.tab-card{background:white;border-radius:14px;border:1px solid var(--border);padding:24px;cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s;position:relative;overflow:hidden;}
+.tab-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:14px 14px 0 0;}
+.tc1::before{background:linear-gradient(90deg,#1565a8,#2d84d4);}
+.tc2::before{background:linear-gradient(90deg,#b8760a,#e09a20);}
+.tc3::before{background:linear-gradient(90deg,#0a7c5c,#12a57a);}
+.tc4::before{background:linear-gradient(90deg,#5c3a9e,#8258d4);}
+.tab-card:hover{transform:translateY(-3px);box-shadow:0 8px 28px rgba(0,0,0,.12);border-color:transparent;}
+.tc-icon{font-size:26px;margin-bottom:12px;}
+.tc-num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-size:11px;font-weight:700;color:white;margin-bottom:12px;}
+.tc1 .tc-num{background:#1565a8;}
+.tc2 .tc-num{background:#b8760a;}
+.tc3 .tc-num{background:#0a7c5c;}
+.tc4 .tc-num{background:#5c3a9e;}
+.tc-title{font-size:15px;font-weight:600;color:var(--navy);margin-bottom:7px;}
+.tc-desc{font-size:13px;color:var(--text3);line-height:1.65;}
+.tc-arrow{position:absolute;bottom:18px;right:18px;font-size:16px;color:var(--border);transition:color .18s,transform .18s;}
+.tab-card:hover .tc-arrow{color:var(--navy);transform:translateX(3px);}
+
+.how-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:16px 0;}
+.how-step{background:var(--surf);border-radius:10px;padding:16px 18px;border-left:3px solid var(--border);}
+.how-step.s1{border-left-color:#1565a8;}
+.how-step.s2{border-left-color:#b8760a;}
+.how-step.s3{border-left-color:#0a7c5c;}
+.how-step.s4{border-left-color:#5c3a9e;}
+.how-n{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-bottom:4px;}
+.how-t{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:4px;}
+.how-d{font-size:12px;color:var(--text3);line-height:1.55;}
+
+.sponsor-bar{background:linear-gradient(135deg,#0a1628,#162340);border-radius:14px;padding:28px 32px;margin:24px 0 0;display:flex;align-items:center;gap:28px;flex-wrap:wrap;}
+.sponsor-logo{width:56px;height:56px;background:rgba(255,255,255,.08);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;border:1px solid rgba(255,255,255,.12);}
+.sponsor-text{flex:1;min-width:200px;}
+.sponsor-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:rgba(255,255,255,.38);margin-bottom:5px;}
+.sponsor-name{font-size:15px;font-weight:600;color:white;line-height:1.4;margin-bottom:4px;}
+.sponsor-sub{font-size:12px;color:rgba(255,255,255,.45);line-height:1.5;}
+.sponsor-link{display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:6px 14px;font-size:12px;color:rgba(255,255,255,.7);text-decoration:none;font-weight:500;transition:background .15s;}
+.sponsor-link:hover{background:rgba(255,255,255,.15);}
+</style>
+
+  <!-- Dashboard description section (replaces duplicate hero) -->
+  <div style="margin:24px 0 0">
+    <div style="background:white;border-radius:16px;border:1px solid var(--border);padding:36px 40px;">
+
+      <div style="display:flex;align-items:flex-start;gap:32px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:260px;">
+          <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--text3);margin-bottom:10px;">About This Dashboard</div>
+          <h2 style="font-family:'DM Serif Display',serif;font-size:clamp(20px,2.8vw,30px);color:var(--navy);line-height:1.2;margin-bottom:16px;font-weight:400;">Understanding How America Grows, Moves &amp; Builds Roads</h2>
+          <p style="font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:14px;">
+            Population growth, vehicle travel, and road network capacity are three of the most fundamental indicators of how a society expands and evolves. As states grow &mdash; or shrink &mdash; their transportation systems must respond. Yet the relationships among how many people live somewhere, how much those people drive, and how much road capacity exists are far from simple. They vary by geography, by era, and by economic circumstance.
+          </p>
+          <p style="font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:14px;">
+            This dashboard brings together 16 years of annual data &mdash; from 2010 through 2025 &mdash; on population estimates, vehicle miles traveled (VMT), and lane miles for all 50 U.S. states and Washington D.C. It is designed to help researchers, planners, policymakers, and curious citizens explore how these measures have changed over time, how they compare across states, and where driving and road-building have kept pace with &mdash; or diverged from &mdash; population growth.
+          </p>
+          <p style="font-size:14px;color:var(--text2);line-height:1.8;">
+            The period covered spans a remarkable range of conditions: the slow recovery from the 2008 financial crisis, a sustained economic expansion through the mid-2010s, the sharp COVID-19 disruption of 2020 that caused a historic single-year plunge in VMT, and the subsequent rebound through 2025. Lane miles data is available through 2024 from FHWA. Together, these datasets tell a rich and nuanced story about mobility and capacity in America.
+          </p>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;min-width:200px;">
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid var(--sky);">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">342M</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">U.S. Population, 2025</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid var(--gold);">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">3.31T</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">Vehicle Miles Traveled, 2025</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid var(--teal);">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">8.87M</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">Lane Miles of Roads, 2024</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid var(--accent);">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">+10.5%</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">Population Growth, 2010&ndash;2025</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid var(--purple);">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">+11.6%</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">VMT Growth, 2010&ndash;2025</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:18px 22px;border-left:3px solid #0097a7;">
+            <div style="font-size:28px;font-weight:700;color:var(--navy);line-height:1;">+3.3%</div>
+            <div style="font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-top:3px;">Lane Miles Growth, 2010&ndash;2024</div>
+          </div>
+          <div style="background:var(--surf);border-radius:12px;padding:12px 22px;text-align:center;">
+            <div style="font-size:11px;color:var(--text3);line-height:1.6;">50 states + D.C. &nbsp;·&nbsp; 16 years<br>Pop &amp; VMT: 2010&ndash;2025 &nbsp;·&nbsp; Lane Miles: 2010&ndash;2024</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:1px;background:var(--border);margin:28px 0;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--text3);">
+        <span style="display:flex;align-items:center;gap:6px;background:var(--surf);padding:6px 14px;border-radius:20px;border:1px solid var(--border);">&#128202; U.S. Census Bureau &mdash; Population Estimates Program (Vintage 2019 &amp; NST-EST2025)</span>
+        <span style="display:flex;align-items:center;gap:6px;background:var(--surf);padding:6px 14px;border-radius:20px;border:1px solid var(--border);">&#128663; FHWA Highway Statistics &mdash; Table VM-2 (Annual VMT by State, 2010&ndash;2025)</span>
+        <span style="display:flex;align-items:center;gap:6px;background:var(--surf);padding:6px 14px;border-radius:20px;border:1px solid var(--border);">&#128739; FHWA Highway Statistics &mdash; Table HM-60 (Lane Miles by State, 2010&ndash;2024)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Cards -->
+  <div class="card" style="margin-top:20px">
+    <div class="card-head">
+      <div class="card-title">Explore the Dashboard</div>
+      <div class="card-sub">Click any tab below to jump straight to that section.</div>
+    </div>
+    <div class="card-body">
+      <div class="tab-cards">
+
+        <div class="tab-card tc1" onclick="switchTab(1)">
+          <div class="tc-num">1</div>
+          <div class="tc-title">Trends &amp; Indexed Growth</div>
+          <div class="tc-desc">Select up to 3 states or the nation and explore raw trends on a dual-axis chart — choose from Population vs VMT, Population vs Lane Miles, or Lane Miles vs VMT. The indexed view shows all three metrics normalized to 1.0 at any base year. An interactive map lets you visualize Population, VMT, or Lane Miles levels for any year.</div>
+          <div class="tc-arrow">&#8594;</div>
+        </div>
+
+        <div class="tab-card tc2" onclick="switchTab(2)">
+          <div class="tc-num">2</div>
+          <div class="tc-title">Per Capita Analysis</div>
+          <div class="tc-desc">Explore VMT per capita, Lane Miles per capita, and VMT per Lane Mile across 6 dual-axis chart combinations. The indexed view lets you toggle any of four metrics on or off. Maps color states by VMT per capita, population, Lane Miles per capita, or VMT per Lane Mile &mdash; a measure of how hard roads are being used.</div>
+          <div class="tc-arrow">&#8594;</div>
+        </div>
+
+        <div class="tab-card tc3" onclick="switchTab(3)">
+          <div class="tc-num">3</div>
+          <div class="tc-title">State Comparison</div>
+          <div class="tc-desc">Compare all 50 states and D.C. &mdash; plus the U.S. total as a benchmark &mdash; with a horizontal bar chart showing % change in up to 6 metrics: Population, VMT, VMT/capita, Lane Miles, Lane Miles/capita, and VMT/Lane Mile. Sort ascending or descending, filter to top/bottom states, and hover for precise values. Six choropleth map options below.</div>
+          <div class="tc-arrow">&#8594;</div>
+        </div>
+
+        <div class="tab-card tc4" onclick="switchTab(4)">
+          <div class="tc-num">4</div>
+          <div class="tc-title">Scatter Plot &amp; Quadrant Map</div>
+          <div class="tc-desc">Choose from three scatter plots: Pop % vs VMT %, Pop % vs Lane Miles %, or Lane Miles % vs VMT %. States are color-coded into four quadrants based on medians of the two displayed variables — Green (both above), Blue (X above/Y below), Orange (X below/Y above), Red (both below). A matching choropleth map shows quadrant classification for every state.</div>
+          <div class="tc-arrow">&#8594;</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- How to use -->
+  <div class="card">
+    <div class="card-head">
+      <div class="card-title">How to Use This Dashboard</div>
+      <div class="card-sub">A quick guide to getting the most from the interactive features.</div>
+    </div>
+    <div class="card-body">
+      <div class="how-grid">
+        <div class="how-step s1">
+          <div class="how-n">Step 1</div>
+          <div class="how-t">Choose your year range</div>
+          <div class="how-d">Every analytical tab has dual sliders letting you set a custom start and end year from 2010 to 2025. All charts and maps update instantly.</div>
+        </div>
+        <div class="how-step s2">
+          <div class="how-n">Step 2</div>
+          <div class="how-t">Select geographies</div>
+          <div class="how-d">In Tabs 1 and 2, add up to 3 states, D.C., or the U.S. total to compare their trends simultaneously on the same chart.</div>
+        </div>
+        <div class="how-step s3">
+          <div class="how-n">Step 3</div>
+          <div class="how-t">Choose your metrics</div>
+          <div class="how-d">Use the Chart dropdown in Tabs 1 and 2 to choose which pair of variables to display. In Tabs 2 and 3, use checkboxes to toggle individual metrics on and off in the indexed and comparison charts.</div>
+        </div>
+        <div class="how-step s4">
+          <div class="how-n">Step 4</div>
+          <div class="how-t">Explore the maps &amp; hover for details</div>
+          <div class="how-d">All maps support scroll-to-zoom, click-and-drag panning, and double-click zoom. Switch between map metrics using the buttons above each map. Hover over any state, bar, or scatter dot for a detailed tooltip with precise values.</div>
+        </div>
+      </div>
+      <div class="hl navy" style="margin-top:16px">
+        <div class="hl-lab">2020 COVID Note</div>
+        All data includes the year 2020. VMT dropped approximately 13% nationally due to COVID-19 pandemic travel restrictions while population remained relatively stable. This creates a visible V-shaped dip in VMT trend lines for that year across nearly every state.
+      </div>
+    </div>
+  </div>
+
+  <!-- Sponsor -->
+  <div class="sponsor-bar">
+    <div class="sponsor-logo">&#127979;</div>
+    <div class="sponsor-text">
+      <div class="sponsor-label">Sponsored by</div>
+      <div class="sponsor-name">National University Transportation Center for Understanding<br>the Future of Travel Behavior and Demand</div>
+      <div class="sponsor-sub">Supporting research into how Americans move &mdash; today and tomorrow &mdash; through data, analysis, and innovation.</div>
+    </div>
+    <a href="https://tbd.ctr.utexas.edu/" target="_blank" class="sponsor-link">&#128279; Visit Center Website</a>
+  </div>
+
+  <!-- Footer -->
+  <div style="text-align:center;padding:28px 0 4px;font-size:12px;color:var(--text3);line-height:2;">
+    <strong>America in Motion</strong> &nbsp;&#183;&nbsp; Version 7.0 &nbsp;&#183;&nbsp; Built with Claude AI (Anthropic)<br>
+    Created by the Arizona State University team of the TBD University Transportation Center, led by Professor Ram M. Pendyala &nbsp;&#183;&nbsp; <a href="mailto:ram.pendyala@asu.edu" style="color:var(--text3)">ram.pendyala@asu.edu</a><br>
+    Data: U.S. Census Bureau &amp; FHWA Highway Statistics (VM-2 &amp; HM-60) &nbsp;&#183;&nbsp; Pop &amp; VMT: 2010&ndash;2025 &nbsp;&#183;&nbsp; Lane Miles: 2010&ndash;2024
+  </div>
+
+</div><!-- end Home panel -->
+
+<!-- ====== TAB 1: TRENDS & INDEXED ====== -->
+<div class="panel" id="p1">
+
+  <div class="card">
+    <div class="ctrl-bar">
+      <div class="cg">
+        <div class="cl">Year range</div>
+        <div class="rrow">
+          <span style="font-size:12px;color:var(--text3)">From</span>
+          <input type="range" id="t1s" min="0" max="15" value="0" oninput="syncRange(0)">
+          <span class="rval" id="t1sl">2010</span>
+          <span style="font-size:12px;color:var(--text3)">To</span>
+          <input type="range" id="t1e" min="0" max="15" value="15" oninput="syncRange(0)">
+          <span class="rval" id="t1el">2025</span>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Add geography (max 3)</div>
+        <div style="display:flex;gap:6px">
+          <select id="t1geo"><option value="">— select —</option></select>
+          <button class="addbtn" id="t1add" onclick="addGeo(0)">+ Add</button>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Selected</div>
+        <div class="pill-strip" id="t1pills"></div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+        <div class="section-head" style="margin-bottom:0">Raw Trends — Dual Axis</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);">Chart:</span>
+          <select id="t1chartsel" onchange="renderTab1()" style="height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:white;color:var(--text);">
+            <option value="pv">Population vs VMT</option>
+            <option value="pl">Population vs Lane Miles</option>
+            <option value="lv">Lane Miles vs VMT</option>
+          </select>
+          <button class="csv-btn" onclick="dlChart(1)" title="Download chart data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+        </div>
+      </div>
+      <div class="card-sub" id="t1rawsub">Solid lines = Population (left axis) &nbsp;·&nbsp; Dashed lines = VMT in millions (right axis)</div>
+      <div class="leg-row" id="t1leg"></div>
+      <div class="chart-wrap" style="height:320px"><canvas id="c1raw" role="img" aria-label="Dual axis trend chart.">Trend chart.</canvas></div>
+      <div id="t1hl" style="margin-top:16px"></div>
+
+      <div class="divider"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="section-head" style="margin-bottom:0;flex:1">Indexed Growth (Base Year = 1.0)</div>
+        <button class="csv-btn" onclick="dlIndexed(1)" title="Download indexed data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+      </div>
+      <div class="card-sub">Population (solid), VMT (dashed), and Lane Miles (dotted) — all normalized to 1.0 at the start of the selected year range. Lane Miles data available through 2024 only.</div>
+      <div class="leg-row" id="t1idxleg"></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="c1idx" role="img" aria-label="Indexed growth chart normalized to 1.0 at base year.">Indexed chart.</canvas></div>
+      <div id="t1idxhl" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="map-controls">
+      <div class="cl" style="width:100%;margin-bottom:6px">Map: color states by —</div>
+      <button class="mapbtn active" id="m1b0" onclick="setMapMode(1,0)">Population Level</button>
+      <button class="mapbtn" id="m1b1" onclick="setMapMode(1,1)">VMT Level</button>
+      <button class="mapbtn" id="m1b2" onclick="setMapMode(1,2)">Lane Miles</button>
+      <div class="cg" style="margin-left:auto">
+        <div class="cl">Year shown</div>
+        <div class="rrow">
+          <input type="range" id="m1yr" min="0" max="15" value="15" oninput="renderMap(1)">
+          <span class="rval" id="m1yrl">2025</span>
+        </div>
+      </div>
+      <button class="csv-btn" onclick="dlMap(1)" title="Download map as PNG" style="margin-left:8px;align-self:flex-end"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>PNG</button>
+      <div id="m1lmnote" style="display:none;font-size:11px;color:var(--text3);font-style:italic;width:100%;margin-top:4px;">⚠ Lane Miles data available through 2024 only. Showing 2024 when 2025 is selected.</div>
+    </div>
+    <div class="card-body" style="padding-top:12px">
+      <div id="map1" class="map-shell" style="height:480px">
+        <div class="map-tooltip" id="tt1"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ====== TAB 2: PER CAPITA ====== -->
+<div class="panel" id="p2">
+
+  <div class="card">
+    <div class="ctrl-bar">
+      <div class="cg">
+        <div class="cl">Year range</div>
+        <div class="rrow">
+          <span style="font-size:12px;color:var(--text3)">From</span>
+          <input type="range" id="t2s" min="0" max="15" value="0" oninput="syncRange(1)">
+          <span class="rval" id="t2sl">2010</span>
+          <span style="font-size:12px;color:var(--text3)">To</span>
+          <input type="range" id="t2e" min="0" max="15" value="15" oninput="syncRange(1)">
+          <span class="rval" id="t2el">2025</span>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Add geography (max 3)</div>
+        <div style="display:flex;gap:6px">
+          <select id="t2geo"><option value="">— select —</option></select>
+          <button class="addbtn" id="t2add" onclick="addGeo(1)">+ Add</button>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Selected</div>
+        <div class="pill-strip" id="t2pills"></div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+        <div class="section-head" style="margin-bottom:0">Per Capita Trends — Dual Axis</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);">Chart:</span>
+          <select id="t2chartsel" onchange="renderTab2()" style="height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:white;color:var(--text);">
+            <option value="pv">Population vs VMT/Capita</option>
+            <option value="pl">Population vs Lane Miles/Capita</option>
+            <option value="pvm">Population vs VMT/Lane Mile</option>
+            <option value="lv">VMT/Capita vs Lane Miles/Capita</option>
+            <option value="vvm">VMT/Capita vs VMT/Lane Mile</option>
+            <option value="lvm">Lane Miles/Capita vs VMT/Lane Mile</option>
+          </select>
+          <button class="csv-btn" onclick="dlChart(2)" title="Download chart data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+        </div>
+      </div>
+      <div class="card-sub" id="t2rawsub">Solid lines = VMT per capita (left axis) &nbsp;·&nbsp; Dashed lines = Population (right axis)</div>
+      <div class="leg-row" id="t2leg"></div>
+      <div class="chart-wrap" style="height:320px"><canvas id="c2raw" role="img" aria-label="Per capita dual axis chart.">Per capita chart.</canvas></div>
+      <div id="t2hl" style="margin-top:16px"></div>
+
+      <div class="divider"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="section-head" style="margin-bottom:0;flex:1">Indexed Per Capita Growth (Base Year = 1.0)</div>
+        <button class="csv-btn" onclick="dlIndexed(2)" title="Download indexed data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+      </div>
+      <div class="card-sub">All metrics indexed to 1.0 at the selected start year. Lane Miles data available through 2024 only.</div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 6px;">
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#1a3a5c;user-select:none;">
+          <input type="checkbox" id="i2_pop" checked onchange="renderTab2()" style="width:16px;height:16px;accent-color:#1565a8;cursor:pointer;">
+          <span style="width:18px;height:3px;background:#555;display:inline-block;flex-shrink:0;border-radius:2px"></span>Population
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#1a3a5c;user-select:none;">
+          <input type="checkbox" id="i2_vpc" checked onchange="renderTab2()" style="width:16px;height:16px;accent-color:#1565a8;cursor:pointer;">
+          <span style="display:inline-flex;align-items:center;gap:2px;flex-shrink:0"><span style="width:6px;height:2px;background:#555;display:inline-block"></span><span style="width:6px;height:2px;background:#555;display:inline-block"></span><span style="width:6px;height:2px;background:#555;display:inline-block"></span></span>VMT/Capita
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#1a3a5c;user-select:none;">
+          <input type="checkbox" id="i2_lmpc" checked onchange="renderTab2()" style="width:16px;height:16px;accent-color:#1565a8;cursor:pointer;">
+          <span style="display:inline-flex;align-items:center;gap:1px;flex-shrink:0"><span style="width:3px;height:2px;background:#555;display:inline-block"></span><span style="width:3px;height:2px;background:#555;display:inline-block"></span><span style="width:3px;height:2px;background:#555;display:inline-block"></span><span style="width:3px;height:2px;background:#555;display:inline-block"></span><span style="width:3px;height:2px;background:#555;display:inline-block"></span></span>LM/Capita
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#1a3a5c;user-select:none;">
+          <input type="checkbox" id="i2_vlm" checked onchange="renderTab2()" style="width:16px;height:16px;accent-color:#1565a8;cursor:pointer;">
+          <span style="display:inline-flex;align-items:center;gap:1px;flex-shrink:0"><span style="width:6px;height:2px;background:#555;display:inline-block"></span><span style="width:2px;height:2px;background:#555;display:inline-block;border-radius:50%"></span><span style="width:6px;height:2px;background:#555;display:inline-block"></span><span style="width:2px;height:2px;background:#555;display:inline-block;border-radius:50%"></span></span>VMT/Lane Mile
+        </label>
+      </div>
+      <div class="leg-row" id="t2idxleg"></div>
+      <div class="chart-wrap" style="height:300px"><canvas id="c2idx" role="img" aria-label="Indexed per capita growth chart.">Indexed per capita chart.</canvas></div>
+      <div id="t2idxhl" style="margin-top:12px"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="map-controls">
+      <div class="cl" style="width:100%;margin-bottom:6px">Map: color states by —</div>
+      <button class="mapbtn active" id="m2b0" onclick="setMapMode(2,0)">VMT Per Capita</button>
+      <button class="mapbtn" id="m2b1" onclick="setMapMode(2,1)">Population Level</button>
+      <button class="mapbtn" id="m2b2" onclick="setMapMode(2,2)">Lane Miles/Capita</button>
+      <button class="mapbtn" id="m2b3" onclick="setMapMode(2,3)">VMT/Lane Mile</button>
+      <div class="cg" style="margin-left:auto">
+        <div class="cl">Year shown</div>
+        <div class="rrow">
+          <input type="range" id="m2yr" min="0" max="15" value="15" oninput="renderMap(2)">
+          <span class="rval" id="m2yrl">2025</span>
+        </div>
+      </div>
+      <button class="csv-btn" onclick="dlMap(2)" title="Download map as PNG" style="margin-left:8px;align-self:flex-end"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>PNG</button>
+      <div id="m2lmnote" style="display:none;font-size:11px;color:var(--text3);font-style:italic;width:100%;margin-top:4px;">⚠ Lane Miles data available through 2024 only. Showing 2024 when 2025 is selected.</div>
+    </div>
+    <div class="card-body" style="padding-top:12px">
+      <div id="map2" class="map-shell" style="height:480px">
+        <div class="map-tooltip" id="tt2"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ====== TAB 3: STATE COMPARISON ====== -->
+<div class="panel" id="p3">
+
+  <div class="card">
+    <div class="ctrl-bar">
+      <div class="cg">
+        <div class="cl">Year range</div>
+        <div class="rrow">
+          <span style="font-size:12px;color:var(--text3)">From</span>
+          <input type="range" id="t3s" min="0" max="15" value="0" oninput="syncRange(2)">
+          <span class="rval" id="t3sl">2010</span>
+          <span style="font-size:12px;color:var(--text3)">To</span>
+          <input type="range" id="t3e" min="0" max="15" value="15" oninput="syncRange(2)">
+          <span class="rval" id="t3el">2025</span>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Sort by</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <select id="t3sort" onchange="renderTab3()">
+            <option value="pop">Population % change</option>
+            <option value="vmt">VMT % change</option>
+            <option value="vmtpc">VMT per capita % change</option>
+            <option value="lm">Lane Miles % change</option>
+            <option value="lmpc">Lane Miles per capita % change</option>
+            <option value="vlm">VMT/Lane Mile % change</option>
+            <option value="alpha">Alphabetical</option>
+          </select>
+          <button id="t3dir" onclick="toggleSortDir()" title="Descending"
+            style="height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;cursor:pointer;background:white;color:var(--text2);font-weight:600;min-width:36px;">
+            ↓
+          </button>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Filter</div>
+        <select id="t3filt" onchange="renderTab3()">
+          <option value="all">All 51 (states + D.C.)</option>
+          <option value="top15pop">Top 15 — population</option>
+          <option value="bot15pop">Bottom 15 — population</option>
+          <option value="top15vmt">Top 15 — VMT growth</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div id="t3hl" class="hl-grid" style="margin-bottom:16px"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <div class="section-head" style="margin-bottom:0;flex:1">% Change by State</div>
+        <button class="csv-btn" onclick="dlChart(3)" title="Download all state data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+      </div>
+
+      <!-- Metric checkboxes -->
+      <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px;padding:12px 16px;background:var(--surf);border-radius:10px;border:1px solid var(--border);align-items:center;">
+        <span style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text3);margin-right:4px;">Show metrics:</span>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#0c447c;user-select:none;">
+          <input type="checkbox" id="chk_pop" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#1565a8;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#1565a8;display:inline-block;flex-shrink:0"></span>
+          Population % Δ
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#7a4e00;user-select:none;">
+          <input type="checkbox" id="chk_vmt" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#b8760a;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#b8760a;display:inline-block;flex-shrink:0"></span>
+          VMT % Δ
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#055240;user-select:none;">
+          <input type="checkbox" id="chk_vpc" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#0a7c5c;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#0a7c5c;display:inline-block;flex-shrink:0"></span>
+          VMT per capita % Δ
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#5c3a9e;user-select:none;">
+          <input type="checkbox" id="chk_lm" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#5c3a9e;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#5c3a9e;display:inline-block;flex-shrink:0"></span>
+          Lane Miles % Δ <span style="font-size:10px;opacity:.7">(thru 2024)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#b83232;user-select:none;">
+          <input type="checkbox" id="chk_lmpc" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#b83232;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#b83232;display:inline-block;flex-shrink:0"></span>
+          Lane Miles/cap % Δ <span style="font-size:10px;opacity:.7">(thru 2024)</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;font-weight:500;color:#005f6b;user-select:none;">
+          <input type="checkbox" id="chk_vlm" checked onchange="renderTab3()"
+            style="width:16px;height:16px;accent-color:#0097a7;cursor:pointer;">
+          <span style="width:10px;height:10px;border-radius:2px;background:#0097a7;display:inline-block;flex-shrink:0"></span>
+          VMT/Lane Mile % Δ <span style="font-size:10px;opacity:.7">(thru 2024)</span>
+        </label>
+        <span id="t3_metric_note" style="margin-left:auto;font-size:11px;color:var(--text3);font-style:italic;"></span>
+      </div>
+
+      <div class="chart-wrap" id="t3barwrap" style="height:1800px"><canvas id="c3bar" role="img" aria-label="Horizontal bar chart of percent change by state.">State comparison chart.</canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="map-controls">
+      <div class="cl" style="width:100%;margin-bottom:6px">Map: color states by % change in —</div>
+      <button class="mapbtn active" id="m3b0" onclick="setMapMode(3,0)">Population % Δ</button>
+      <button class="mapbtn" id="m3b1" onclick="setMapMode(3,1)">VMT % Δ</button>
+      <button class="mapbtn" id="m3b2" onclick="setMapMode(3,2)">VMT Per Capita % Δ</button>
+      <button class="mapbtn" id="m3b3" onclick="setMapMode(3,3)">Lane Miles % Δ</button>
+      <button class="mapbtn" id="m3b4" onclick="setMapMode(3,4)">Lane Miles/Cap % Δ</button>
+      <button class="mapbtn" id="m3b5" onclick="setMapMode(3,5)">VMT/Lane Mile % Δ</button>
+      <button class="csv-btn" onclick="dlMap(3)" title="Download map as PNG" style="margin-left:auto"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>PNG</button>
+      <div id="m3lmnote" style="display:none;font-size:11px;color:var(--text3);font-style:italic;width:100%;margin-top:4px;">⚠ Lane Miles data available through 2024 only.</div>
+    </div>
+    <div class="card-body" style="padding-top:12px">
+      <div id="map3" class="map-shell" style="height:480px">
+        <div class="map-tooltip" id="tt3"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ====== TAB 4: SCATTER PLOT ====== -->
+<div class="panel" id="p4">
+
+  <div class="card">
+    <div class="ctrl-bar">
+      <div class="cg">
+        <div class="cl">Year range</div>
+        <div class="rrow">
+          <span style="font-size:12px;color:var(--text3)">From</span>
+          <input type="range" id="t4s" min="0" max="15" value="0" oninput="syncRange(3)">
+          <span class="rval" id="t4sl">2010</span>
+          <span style="font-size:12px;color:var(--text3)">To</span>
+          <input type="range" id="t4e" min="0" max="15" value="15" oninput="syncRange(3)">
+          <span class="rval" id="t4el">2025</span>
+        </div>
+      </div>
+      <div class="cg">
+        <div class="cl">Filter</div>
+        <select id="t4filt" onchange="renderTab4()">
+          <option value="all">All 51 states + D.C.</option>
+          <option value="top15vmt">Top 15 — VMT % growth</option>
+          <option value="top15pop">Top 15 — Population % growth</option>
+          <option value="bot15pop">Bottom 15 — Population % growth</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+        <div class="section-head" style="margin-bottom:0">Scatter Plot</div>
+          <button class="csv-btn" onclick="dlChart(4)" title="Download scatter data as CSV"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>CSV</button>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);">Chart:</span>
+          <select id="t4chartsel" onchange="renderTab4()" style="height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;background:white;color:var(--text);">
+            <option value="pv">Pop % Δ (X) vs VMT % Δ (Y)</option>
+            <option value="plm">Pop % Δ (X) vs Lane Miles % Δ (Y)</option>
+            <option value="lmv">Lane Miles % Δ (X) vs VMT % Δ (Y)</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-sub" id="t4sub">Each dot is a state. Quadrant colors based on medians of the two displayed variables.</div>
+      <div id="t4lmnote" style="display:none;font-size:11px;color:var(--text3);font-style:italic;background:var(--surf);border-radius:6px;padding:6px 12px;margin:8px 0;">⚠ Lane Miles data available through 2024 only — year range end capped at 2024 for this scatter.</div>
+
+      <div id="t4legend" style="display:flex;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:12px;"></div>
+
+      <div id="t4hl" class="hl-grid" style="margin-bottom:16px"></div>
+      <div class="chart-wrap" style="height:500px;position:relative;">
+        <canvas id="c4scatter" role="img" aria-label="Scatter plot.">Scatter plot.</canvas>
+        <div id="scattertt" style="position:fixed;background:#0f1e35;color:white;padding:10px 14px;border-radius:8px;font-size:12px;pointer-events:none;display:none;z-index:9999;line-height:1.8;min-width:200px;box-shadow:0 4px 16px rgba(0,0,0,.35);"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body" style="padding-top:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div class="section-head" style="margin-bottom:0;flex:1">Quadrant Map — States Colored by Scatter Plot Quadrant</div>
+        <button class="csv-btn" onclick="dlMap(4)" title="Download map as PNG"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 1v7M3 5.5l3 3 3-3M1 10h10"/></svg>PNG</button>
+      </div>
+      <div class="card-sub" id="t4mapsub">Green = both above median &nbsp;·&nbsp; Blue = X above / Y below &nbsp;·&nbsp; Orange = X below / Y above &nbsp;·&nbsp; Red = both below median</div>
+      <div id="map4" class="map-shell" style="height:480px">
+        <div class="map-tooltip" id="tt4"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ====== TAB 5: ABOUT ====== -->
+<div class="panel" id="p5">
+
+  <div class="card" style="margin-top:24px">
+    <div class="card-body" style="padding:36px">
+      <div style="display:flex;align-items:flex-start;gap:28px;flex-wrap:wrap">
+        <div style="width:88px;height:88px;border-radius:16px;background:linear-gradient(135deg,var(--navy) 0%,var(--sky) 100%);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:22px;">&#127979;</div>
+        <div style="flex:1;min-width:220px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text3);margin-bottom:6px">Created by</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:24px;color:var(--navy);line-height:1.2;margin-bottom:8px">National University Transportation Center for Understanding the Future of Travel Behavior and Demand (TBD)</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:16px">Credit for developing this dashboard goes to the Arizona State University team of the TBD University Transportation Center, led by Professor Ram M. Pendyala. Questions about this dashboard may be directed to Professor Ram M. Pendyala at Arizona State University.</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <span style="display:inline-flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--text2)">&#127891; Professor Ram M. Pendyala &mdash; Arizona State University</span>
+            <a href="mailto:ram.pendyala@asu.edu" style="display:inline-flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--sky);text-decoration:none;font-weight:500">&#9993; ram.pendyala@asu.edu</a>
+            <a href="https://tbd.ctr.utexas.edu/" target="_blank" style="display:inline-flex;align-items:center;gap:6px;background:var(--surf);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--sky);text-decoration:none;font-weight:500">&#128279; TBD Center Website</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-body" style="padding:32px">
+      <div style="display:flex;align-items:flex-start;gap:22px;flex-wrap:wrap">
+        <div style="width:64px;height:64px;border-radius:14px;background:linear-gradient(135deg,#d94f1e 0%,#f07848 100%);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:28px">&#129302;</div>
+        <div style="flex:1;min-width:220px">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--text3);margin-bottom:6px">Built with</div>
+          <div style="font-family:'DM Serif Display',serif;font-size:24px;color:var(--navy);margin-bottom:10px">Claude AI by Anthropic</div>
+          <div style="font-size:14px;color:var(--text2);line-height:1.7;margin-bottom:16px">This entire dashboard &mdash; from data assembly to interactive visualization &mdash; was conceived and constructed through a collaborative conversation with <strong>Claude</strong> (Anthropic&apos;s AI assistant). Claude retrieved population data from the U.S. Census Bureau, VMT data from the FHWA Highway Statistics VM-2 table, and lane miles data from the FHWA HM-60 table (fetching each year&apos;s data directly from the FHWA website), compiled all three into structured Excel spreadsheets, and then designed and coded this full interactive HTML dashboard with D3.js maps, Chart.js visualizations, multi-geography selectors, indexed trend charts, zoom-and-pan maps, state comparison tools, and scatter plot quadrant analysis. All analytical tabs, choropleth maps, per capita calculations, lane miles metrics, and VMT/lane mile utilization analysis were generated entirely through natural language dialogue &mdash; no manual coding required.</div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-title">About This Dashboard</div></div>
+    <div class="card-body">
+      <div style="font-size:14px;color:var(--text2);line-height:1.8;margin-bottom:20px"><strong>America in Motion</strong> is an interactive data dashboard exploring 16 years of population change, vehicle miles traveled (VMT), and road network capacity (lane miles) across all 50 U.S. states and Washington D.C., from 2010 through 2025. Population and VMT data run through 2025; lane miles data is available through 2024 from the FHWA Highway Statistics series. The dashboard is designed to help researchers, planners, policymakers, and curious citizens explore national and state-level trends, compare geographies, and understand how population growth, driving, and road capacity have diverged or converged over time.</div>
+      <div class="divider"></div>
+      <div class="section-head" style="margin-top:16px">What&apos;s Inside</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:14px 0 20px">
+        <div style="background:var(--surf);border-radius:10px;padding:16px;border-left:3px solid var(--sky)">
+          <div style="font-weight:600;color:var(--navy);margin-bottom:5px;font-size:13px">Tab 1 &mdash; Trends &amp; Indexed</div>
+          <div style="font-size:12px;color:var(--text3);line-height:1.6">Choose from three dual-axis chart pairs: Population vs VMT, Population vs Lane Miles, or Lane Miles vs VMT. The indexed view shows Population, VMT, and Lane Miles all normalized to 1.0. Interactive map with three metric options and year slider.</div>
+        </div>
+        <div style="background:var(--surf);border-radius:10px;padding:16px;border-left:3px solid var(--gold)">
+          <div style="font-weight:600;color:var(--navy);margin-bottom:5px;font-size:13px">Tab 2 &mdash; Per Capita</div>
+          <div style="font-size:12px;color:var(--text3);line-height:1.6">Six dual-axis chart combinations covering Population, VMT/capita, Lane Miles/capita, and VMT/Lane Mile. Indexed chart with four toggleable metrics. Maps color states by VMT/capita, Population, Lane Miles/capita, or VMT/Lane Mile.</div>
+        </div>
+        <div style="background:var(--surf);border-radius:10px;padding:16px;border-left:3px solid var(--teal)">
+          <div style="font-weight:600;color:var(--navy);margin-bottom:5px;font-size:13px">Tab 3 &mdash; State Comparison</div>
+          <div style="font-size:12px;color:var(--text3);line-height:1.6">All-state bar chart with six metrics: Population, VMT, VMT/capita, Lane Miles, Lane Miles/capita, and VMT/Lane Mile. U.S. total shown as a benchmark. Sortable ascending/descending, filterable, with six choropleth map options.</div>
+        </div>
+        <div style="background:var(--surf);border-radius:10px;padding:16px;border-left:3px solid var(--purple)">
+          <div style="font-weight:600;color:var(--navy);margin-bottom:5px;font-size:13px">Tab 4 &mdash; Scatter Plot</div>
+          <div style="font-size:12px;color:var(--text3);line-height:1.6">Three scatter plot options: Pop % vs VMT %, Pop % vs Lane Miles %, and Lane Miles % vs VMT %. States color-coded into four median-based quadrants (Green/Blue/Orange/Red). Matching choropleth map updates with each scatter selection.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-title">Data Sources &amp; Downloads</div></div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px">
+
+        <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden">
+          <div style="background:linear-gradient(135deg,var(--navy),var(--sky));padding:16px 20px;color:white">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.6;margin-bottom:4px">Data Source 1</div>
+            <div style="font-size:16px;font-weight:600">U.S. Population Estimates</div>
+            <div style="font-size:12px;opacity:.7;margin-top:3px">U.S. Census Bureau &mdash; Population Estimates Program</div>
+          </div>
+          <div style="padding:18px 20px">
+            <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:12px">Annual resident population estimates for all 50 states and D.C., July 1 of each year. Combines the Census Bureau Vintage 2019 series (2010&ndash;2019) and NST-EST2025 series (2020&ndash;2025).</div>
+            <div style="font-size:12px;color:var(--text3);margin-bottom:14px;line-height:1.8">
+              <strong>Coverage:</strong> 50 states + D.C. + U.S. total<br>
+              <strong>Years:</strong> 2010&ndash;2025 (annual, July 1)<br>
+              <strong>Series:</strong> Vintage 2019 &amp; NST-EST2025<br>
+              <strong>Publisher:</strong> U.S. Census Bureau
+            </div>
+            <div style="margin-bottom:10px">
+              <a href="https://www.census.gov/programs-surveys/popest/data/tables.html" target="_blank" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sky);text-decoration:none;font-weight:500">&#128279; Census Bureau Population Estimates</a>
+            </div>
+            <a id="dl-pop" href="#" style="display:inline-flex;align-items:center;gap:7px;background:var(--sky);color:white;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer" onclick="downloadExcel('pop')">
+              &#11015; Download Population Data (.csv)
+            </a>
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden">
+          <div style="background:linear-gradient(135deg,#5a2e00,var(--gold));padding:16px 20px;color:white">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.6;margin-bottom:4px">Data Source 2</div>
+            <div style="font-size:16px;font-weight:600">Vehicle Miles Traveled</div>
+            <div style="font-size:12px;opacity:.7;margin-top:3px">FHWA Highway Statistics &mdash; Table VM-2</div>
+          </div>
+          <div style="padding:18px 20px">
+            <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:12px">Annual VMT in millions for all roads and streets by state. From the FHWA Highway Statistics series, Table VM-2. Values for 2022&ndash;2024 from FHWA Highway Statistics; 2025 data provided by Steve Polzin from FHWA Traffic Volume Trends (January 2026 release). Idaho value corrected to 20,704M miles based on regional subtotal.</div>
+            <div style="font-size:12px;color:var(--text3);margin-bottom:14px;line-height:1.8">
+              <strong>Coverage:</strong> 50 states + D.C. + U.S. total<br>
+              <strong>Years:</strong> 2010&ndash;2025 (annual totals)<br>
+              <strong>Units:</strong> Millions of vehicle miles<br>
+              <strong>Publisher:</strong> Federal Highway Administration
+            </div>
+            <div style="margin-bottom:10px">
+              <a href="https://www.fhwa.dot.gov/policyinformation/statistics.cfm" target="_blank" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--gold);text-decoration:none;font-weight:500">&#128279; FHWA Highway Statistics</a>
+            </div>
+            <a id="dl-vmt" href="#" style="display:inline-flex;align-items:center;gap:7px;background:var(--gold);color:white;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer" onclick="downloadExcel('vmt')">
+              &#11015; Download VMT Data (.csv)
+            </a>
+          </div>
+        </div>
+
+        <div style="border:1px solid var(--border);border-radius:10px;overflow:hidden">
+          <div style="background:linear-gradient(135deg,#054d36,#0a7c5c);padding:16px 20px;color:white">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;opacity:.6;margin-bottom:4px">Data Source 3</div>
+            <div style="font-size:16px;font-weight:600">Lane Miles of Public Roads</div>
+            <div style="font-size:12px;opacity:.7;margin-top:3px">FHWA Highway Statistics &mdash; Table HM-60</div>
+          </div>
+          <div style="padding:18px 20px">
+            <div style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:12px">Total lane miles of public roads by functional system for all 50 states and D.C. From the FHWA Highway Statistics series, Table HM-60 (Functional System Lane-Length). Data for each year retrieved directly from the FHWA annual statistics pages. Lane miles represent the total length of all travel lanes on public roads. Note: lane miles can decrease year-over-year due to road reclassification, urban boundary redefinitions following decennial Censuses, or genuine road consolidations.</div>
+            <div style="font-size:12px;color:var(--text3);margin-bottom:14px;line-height:1.8">
+              <strong>Coverage:</strong> 50 states + D.C. + U.S. total<br>
+              <strong>Years:</strong> 2010&ndash;2024 (2025 not yet published by FHWA)<br>
+              <strong>Units:</strong> Lane miles (total, all functional classes)<br>
+              <strong>Publisher:</strong> Federal Highway Administration
+            </div>
+            <div style="margin-bottom:10px">
+              <a href="https://www.fhwa.dot.gov/policyinformation/statistics.cfm" target="_blank" style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--teal);text-decoration:none;font-weight:500">&#128279; FHWA Highway Statistics</a>
+            </div>
+            <a id="dl-lm" href="#" style="display:inline-flex;align-items:center;gap:7px;background:var(--teal);color:white;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;cursor:pointer" onclick="downloadExcel('lm')">
+              &#11015; Download Lane Miles Data (.csv)
+            </a>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="hl navy" style="margin-top:20px">
+        <div class="hl-lab">Data Notes</div>
+        Population figures are July 1 annual estimates and may be revised by the Census Bureau in subsequent vintages. VMT data reflects total annual travel on all public roads and streets. Lane miles data is from FHWA HM-60 and covers 2010&ndash;2024; the 2025 edition has not yet been published. Lane mile totals can shift year-over-year due to reclassification of roads between functional systems, changes in urban area boundaries (particularly after the 2010 Census), and HPMS data revisions &mdash; occasional year-over-year decreases are real and not data errors. The year 2020 reflects significant COVID-19 pandemic effects &mdash; VMT dropped approximately 13% nationally while population and lane miles remained relatively stable. FHWA periodically revises prior-year estimates; values may differ slightly from older publications.
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;padding:28px 0 8px;font-size:12px;color:var(--text3);line-height:1.8">
+    <strong>America in Motion</strong> &nbsp;&#183;&nbsp; Version 7.0 &nbsp;&#183;&nbsp; Built with Claude AI (Anthropic)<br>
+    Created by the Arizona State University team of the TBD University Transportation Center, led by Professor Ram M. Pendyala &nbsp;&#183;&nbsp; <a href="mailto:ram.pendyala@asu.edu" style="color:var(--text3)">ram.pendyala@asu.edu</a><br>
+    Data: U.S. Census Bureau &amp; FHWA Highway Statistics (VM-2 &amp; HM-60) &nbsp;&#183;&nbsp; Pop &amp; VMT: 2010&ndash;2025 &nbsp;&#183;&nbsp; Lane Miles: 2010&ndash;2024
+  </div>
+
+</div><!-- end About panel -->
+
+</div><!-- shell -->
+<script>
+const YRS=[2010,2011,2012,2013,2014,2015,2016,2017,2018,2019,2020,2021,2022,2023,2024,2025];
+// One color per geography; line style distinguishes metric
+const GEO_C=['#0a7c5c','#1565a8','#b8760a'];
+const POP_C=GEO_C, VMT_C=GEO_C, LM_C=GEO_C;
+const PCLS=['p1','p2','p3'];
+
+const POP={
+"United States":[309321666,311556874,313830990,316059947,318386421,320738994,323071755,325147121,327167434,328239523,331578104,332100166,333996304,336755052,340003797,341784857],
+"Alabama":[4785401,4800745,4817528,4833996,4849377,4858979,4863300,4874747,4887871,4903185,5032962,5050058,5076868,5117850,5163055,5193088],
+"Alaska":[714015,722718,730443,737068,736879,738432,741894,739700,737438,731545,732906,734590,733659,734654,736537,737270],
+"Arizona":[6411999,6472867,6556236,6634997,6731484,6828065,6945452,7048530,7158024,7278717,7186647,7274022,7370065,7452073,7556424,7623818],
+"Arkansas":[2921964,2940667,2952164,2958663,2966912,2977944,2988248,3004279,3009733,3017804,3014399,3027127,3047429,3069856,3096080,3114791],
+"California":[37319502,37638369,37999878,38431393,38802500,39032444,39296476,39536653,39461588,39437610,39527808,39152927,39125347,39181667,39364774,39355309],
+"Colorado":[5047349,5116796,5189458,5272086,5355856,5449261,5530105,5600620,5691287,5758736,5786873,5814368,5853355,5912240,5988502,6012561],
+"Connecticut":[3579345,3588283,3591765,3594547,3594188,3591765,3587685,3588114,3571520,3565287,3579643,3607765,3618707,3641369,3674449,3688496],
+"Delaware":[899816,907381,917092,926454,935614,944076,952698,961939,967679,973764,991890,1005130,1020279,1035354,1050123,1059952],
+"District of Columbia":[605226,620472,634924,647484,658893,672228,684498,694906,701547,705749,670958,669637,674501,682559,691310,693645],
+"Florida":[18845537,19057542,19317568,19552860,19888741,20244914,20656589,21044557,21244317,21477737,21591325,21836698,22413989,22929248,23265838,23462518],
+"Georgia":[9711810,9812226,9919000,9994759,10097343,10199398,10313620,10427576,10519475,10617423,10732595,10793038,10929992,11063669,11204208,11302748],
+"Hawaii":[1363945,1374810,1384054,1395187,1415872,1426521,1428683,1420491,1420593,1415872,1451130,1446909,1437812,1434950,1434952,1432820],
+"Idaho":[1567652,1583910,1595590,1612136,1633532,1652828,1682210,1716943,1750536,1787065,1849328,1904855,1942951,1970497,2000872,2029733],
+"Illinois":[12839895,12858725,12867944,12882135,12880580,12858725,12842882,12802023,12723071,12671821,12795348,12703354,12609577,12633389,12703033,12719141],
+"Indiana":[6490432,6516922,6537782,6569386,6596855,6619680,6634007,6659672,6695497,6732219,6790290,6814223,6841491,6881373,6934754,6973333],
+"Iowa":[3050745,3062309,3075039,3093526,3107126,3121997,3130869,3147389,3148618,3155070,3191081,3199037,3201890,3214739,3230454,3238387],
+"Kansas":[2858190,2869548,2885398,2893212,2904021,2906721,2907461,2913123,2911510,2913805,2938274,2938966,2938034,2949749,2965252,2977220],
+"Kentucky":[4347321,4369356,4386346,4395295,4413457,4424611,4436974,4449601,4461153,4467673,4508271,4508348,4521238,4549953,4584046,4606864],
+"Louisiana":[4545581,4574836,4604744,4629284,4645670,4670724,4681666,4684333,4659690,4645184,4652145,4628595,4600892,4598777,4614878,4618189],
+"Maine":[1327629,1328590,1328188,1328459,1330158,1327975,1330232,1335492,1338404,1344212,1364546,1379009,1391585,1401992,1408438,1414874],
+"Maryland":[5787193,5843225,5888683,5936137,5981834,6003435,6016447,6035802,6042718,6045680,6178387,6176035,6183257,6204927,6245314,6265347],
+"Massachusetts":[6567681,6611923,6647884,6713428,6745408,6794002,6823721,6859819,6882635,6949503,6985320,6996721,7025465,7073479,7138560,7154084],
+"Michigan":[9877510,9876187,9877968,9897264,9916246,9900571,9928301,9962311,9986857,9986857,10072294,10042362,10043906,10062124,10099962,10127884],
+"Minnesota":[5310828,5348562,5379646,5420177,5453109,5482435,5519952,5557469,5611179,5639632,5710562,5714055,5727565,5752998,5797405,5830405],
+"Mississippi":[2970548,2978240,2986015,2991207,2994341,2990040,2988762,2984345,2981020,2976149,2958385,2947603,2941237,2942470,2950172,2954160],
+"Missouri":[5996118,6010054,6023469,6047065,6073440,6076204,6093000,6113532,6126452,6137428,6155074,6172551,6179285,6205956,6243544,6270541],
+"Montana":[990697,998199,1005141,1014699,1023579,1032073,1041732,1050493,1062330,1068778,1087156,1106416,1121533,1130612,1137557,1144694],
+"Nebraska":[1829542,1842641,1855525,1868516,1883970,1893921,1904760,1920467,1925614,1934408,1963318,1964697,1972595,1988172,2005591,2018006],
+"Nevada":[2702405,2705875,2757034,2790136,2839099,2890845,2940058,2998039,3027341,3080156,3116851,3148472,3177672,3211077,3253543,3282188],
+"New Hampshire":[1316614,1320101,1322017,1323459,1326813,1330608,1334795,1342795,1348613,1371246,1378752,1387907,1396647,1401530,1408518,1415342],
+"New Jersey":[8802707,8831643,8864590,8902571,8938175,8958013,8978416,8997888,9006011,9032872,9270476,9266509,9298402,9395315,9506354,9548215],
+"New Mexico":[2064552,2077919,2085109,2086058,2089291,2084117,2081702,2088070,2096829,2096640,2118446,2117300,2112859,2119349,2126774,2125498],
+"New York":[19399878,19521827,19570261,19625919,19673174,19747183,19836286,19845911,19530351,19336776,20122262,19835345,19713025,19786543,20001419,20002427],
+"North Carolina":[9559533,9651380,9748364,9848917,9938449,10035186,10146788,10273419,10390149,10488084,10450215,10565503,10705768,10871849,11052061,11197968],
+"North Dakota":[674715,684698,701974,724206,739482,756717,754066,755459,760077,762062,779612,777977,780191,787071,793387,799358],
+"Ohio":[11539336,11541936,11544663,11567082,11613423,11605090,11614373,11659650,11676341,11689442,11798534,11761443,11764950,11808390,11860621,11900510],
+"Oklahoma":[3759944,3791521,3815770,3850450,3878051,3909500,3930864,3931399,3940235,3954821,3965243,3992760,4025327,4062716,4097758,4123288],
+"Oregon":[3838048,3867639,3899353,3930065,3970239,4028977,4093465,4142776,4190713,4217737,4243544,4254691,4245964,4250392,4265324,4273586],
+"Pennsylvania":[12710472,12742518,12763536,12773801,12787209,12791904,12784227,12787209,12802503,12801989,12995576,13016628,12984655,13009406,13045848,13059432],
+"Rhode Island":[1053959,1053661,1054632,1054636,1053661,1053661,1059639,1059361,1058287,1059361,1096487,1097381,1098275,1101183,1110415,1114521],
+"South Carolina":[4636361,4673617,4723417,4775251,4829926,4894834,4960017,5024369,5083748,5148714,5131992,5194346,5288957,5390798,5490316,5570274],
+"South Dakota":[816165,824082,833354,843190,853175,858469,865454,872868,878698,884659,887808,896303,909156,917739,927110,935094],
+"Tennessee":[6355311,6398362,6453898,6508479,6549352,6600299,6651194,6714610,6771631,6833174,6927736,6966687,7063325,7153029,7251291,7315076],
+"Texas":[25241971,25645629,26059203,26505637,26956958,27429639,27914614,28295273,28628666,29087428,29237895,29572672,30118002,30719247,31318578,31709821],
+"Utah":[2775332,2816124,2855287,2902663,2942902,2990632,3051217,3101833,3153550,3205958,3283970,3339874,3393928,3449259,3502983,3538904],
+"Vermont":[625879,626562,625579,626562,625741,625879,623354,624594,624594,623354,642965,647238,647614,647722,646521,644663],
+"Virginia":[8023699,8096604,8186285,8260405,8326289,8382993,8411808,8470020,8518572,8535519,8637303,8660007,8681038,8732034,8819642,8880107],
+"Washington":[6742830,6819732,6897012,7007975,7100000,7169967,7294936,7423362,7523869,7614893,7726812,7744316,7786828,7838655,7927958,8001020],
+"West Virginia":[1854146,1855413,1856301,1854972,1852994,1845491,1831102,1817048,1806860,1792147,1791670,1785921,1774003,1770036,1767402,1766147],
+"Wisconsin":[5690475,5711767,5726398,5742713,5757564,5771337,5778708,5795483,5818049,5822434,5897371,5882128,5903472,5930350,5957168,5972787],
+"Wyoming":[564487,567758,576626,582658,583200,584354,584886,577737,577601,578759,577669,579662,581742,584666,586722,588753]
+};
+
+const VMT={
+"United States":[2967266,2950402,2968570,2988280,3025805,3095373,3174408,3212347,3240327,3261772,2904003,3124973,3192629,3175432,3294031,3310969],
+"Alabama":[67498,67192,67726,68117,68984,70513,71206,71503,71965,72290,64920,70434,71631,72289,72904,73098],
+"Alaska":[5044,5162,5148,5166,5233,5268,5313,5292,5388,5441,4826,5220,5478,5617,5503,5799],
+"Arizona":[59440,58825,59690,61271,62846,65433,67955,70025,71818,73690,65189,73215,76159,75297,70451,76978],
+"Arkansas":[33680,33547,33877,34018,34421,35285,35741,36043,36598,37054,33260,37268,38530,39101,39372,39967],
+"California":[323124,321938,325097,328745,334581,340108,339486,341329,340523,341042,301791,308533,315244,316612,325959,325566],
+"Colorado":[45266,45012,46015,46697,47819,49533,51012,52437,53613,54498,48032,52944,53946,54654,55068,55574],
+"Connecticut":[30885,30443,30574,30667,30899,31503,31751,31840,31768,31693,27817,30083,30640,30503,30947,31586],
+"Delaware":[9276,9201,9281,9323,9485,9661,9701,9797,9843,9876,8714,9497,9711,9718,9937,9529],
+"District of Columbia":[3773,3708,3727,3704,3715,3820,3827,3825,3780,3699,3073,3285,3407,3481,3539,3326],
+"Florida":[196044,196507,200199,203804,209716,218044,223903,228537,232234,236499,208716,228698,233851,239188,249474,243993],
+"Georgia":[102718,102419,103975,105528,107877,112174,115482,117752,119625,121452,107640,118397,121203,126339,122216,127085],
+"Hawaii":[10249,10241,10369,10428,10583,10895,11012,10952,10829,10780,8774,9779,10298,10435,10647,10569],
+"Idaho":[14774,14678,15034,15350,15722,16410,17109,17641,18169,18716,16986,18969,19597,19718,20046,20704],
+"Illinois":[105069,103784,104471,104730,105327,107270,107832,107905,108150,107952,95079,102413,103598,102871,104290,104448],
+"Indiana":[76430,75760,76638,77203,78428,80655,82101,83098,84049,84891,75584,83206,84936,85209,88231,87371],
+"Iowa":[29823,29556,29906,30177,30647,31400,31878,32245,32607,32895,29458,32494,33073,33254,33817,33619],
+"Kansas":[28729,28471,28770,28928,29321,30019,30407,30683,30978,31189,27879,30747,31274,31828,31670,32166],
+"Kentucky":[46091,45677,46128,46571,47436,48723,49510,49929,50411,50761,45243,48893,49461,48993,49168,49037],
+"Louisiana":[47393,47142,47675,48004,48699,50007,50656,51028,51448,51895,46203,52785,53905,55560,55109,55768],
+"Maine":[13813,13632,13744,13807,13973,14266,14428,14530,14624,14693,13188,14316,14685,14888,15161,15075],
+"Maryland":[55264,54778,55396,55669,56303,57611,58155,58531,58771,58951,51934,56186,57221,55560,57049,57341],
+"Massachusetts":[56834,56171,56666,57054,57793,59278,60047,60521,60887,61226,53756,58661,60553,61151,62013,61651],
+"Michigan":[93820,92920,93995,94783,96527,99345,101025,101872,102555,103024,91499,98988,99898,99386,99661,99885],
+"Minnesota":[53396,52919,53479,53987,54822,56358,57212,57706,58165,58551,51776,56767,57841,58199,59181,59303],
+"Mississippi":[36740,36480,36831,37028,37538,38540,38979,39257,39619,39943,35706,39993,40600,40938,41554,41859],
+"Missouri":[71020,70468,71166,71680,72741,74665,75677,76320,77013,77519,68963,77199,79140,79984,81807,82898],
+"Montana":[11008,10950,11110,11231,11484,11859,12108,12299,12503,12622,11261,12661,13295,13579,13865,13817],
+"Nebraska":[19749,19581,19816,19969,20297,20862,21173,21407,21651,21823,19494,21455,21791,21793,21900,21910],
+"Nevada":[25085,24978,25461,25855,26499,27423,28145,28726,28868,28901,24836,27532,27991,28066,28433,28865],
+"New Hampshire":[13226,13081,13196,13264,13445,13742,13895,14011,14097,14158,12487,13456,13726,13790,13854,13669],
+"New Jersey":[74049,73271,73921,74266,75149,76972,77788,78300,78618,78876,69328,75601,77573,78062,79460,78938],
+"New Mexico":[25769,25570,25850,26030,26445,27105,27476,27752,28056,28239,25163,27534,27988,28141,28645,28771],
+"New York":[121459,120214,121137,121810,123224,126204,127691,128434,129075,129587,114152,117874,118831,119238,120869,120935],
+"North Carolina":[98074,97381,98534,99477,101261,104438,107012,108787,110224,111583,99440,115462,123700,127611,131008,124922],
+"North Dakota":[7871,7877,8091,8268,8558,8879,8867,8865,8943,9002,8108,9147,9576,9684,10030,10129],
+"Ohio":[109558,108490,109400,110139,111765,114604,116264,117074,117766,118272,104857,113720,115279,115398,116036,114113],
+"Oklahoma":[41938,41664,42150,42479,43175,44376,44959,45355,45810,46145,41136,44930,45699,46069,46456,47479],
+"Oregon":[34031,33740,34104,34459,35112,36193,37024,37509,37967,38257,34000,37054,37457,37162,37399,37876],
+"Pennsylvania":[91637,90726,91527,92182,93554,95968,97315,98038,98671,99097,87610,94614,95816,95218,95194,100510],
+"Rhode Island":[7648,7559,7605,7639,7735,7921,8008,8062,8100,8127,7134,7619,7744,7701,7656,7793],
+"South Carolina":[52834,52503,53120,53581,54583,56368,57615,58408,59079,59651,53183,59355,61019,61404,62042,62643],
+"South Dakota":[8502,8458,8577,8674,8854,9127,9297,9413,9526,9609,8631,9681,9973,10068,10450,10566],
+"Tennessee":[71064,70517,71377,72052,73431,75683,77270,78172,79027,79648,70893,76947,77682,77818,78904,83518],
+"Texas":[248218,248695,252604,256340,263117,271963,278697,282614,285893,288826,255477,282741,295000,298672,308461,311652],
+"Utah":[26004,25989,26507,27075,27830,29011,30141,31014,31890,32616,29208,33049,34682,35416,36160,36410],
+"Vermont":[7336,7244,7284,7316,7397,7556,7620,7662,7693,7715,6847,7218,7124,7132,7208,7152],
+"Virginia":[82248,81574,82387,83038,84343,86773,88270,89142,89879,90425,79939,86413,88044,87787,88511,89394],
+"Washington":[59026,58700,59592,60397,61706,63754,65464,66411,67178,67814,60082,63918,61278,59973,60555,60751],
+"West Virginia":[16856,16691,16820,16923,17166,17611,17824,17975,18154,18266,16259,17187,17093,16851,17214,16277],
+"Wisconsin":[60289,59716,60310,60814,61784,63520,64521,65089,65673,66064,58659,64823,66985,67582,69226,68856],
+"Wyoming":[9021,8987,9148,9272,9508,9825,9902,9872,9881,9840,8634,9219,9341,9438,9720,9828]
+};
+
+
+// Lane Miles data — FHWA HM-60, 2010–2024 (15 values; index 0=2010 ... 14=2024)
+// 2025 not yet published by FHWA. Index 15 = null for all geographies.
+const LM={
+"United States":[8581158,8567618,8606003,8656070,8766049,8736587,8711076,8765578,8794569,8785398,8790746,8823515,8844304,8908761,8865889,null],
+"Alabama":[210482,211900,212279,213068,213075,213127,213058,211339,211146,210531,209560,209603,206575,209804,207426,null],
+"Alaska":[33118,33834,32861,31618,31716,33007,31553,31597,34635,36009,35908,35927,35832,35836,35865,null],
+"Arizona":[139670,141483,141881,144393,142790,143922,143871,144959,145408,146465,146761,162428,161839,163373,165260,null],
+"Arkansas":[204723,204883,205075,209159,210304,210382,210524,210532,210644,210729,204105,204358,203922,204163,203737,null],
+"California":[383645,381939,394441,394608,478377,432084,402078,394383,396660,396540,396616,400218,410934,458181,396599,null],
+"Colorado":[183740,183925,184149,184289,184666,184671,184867,184913,185252,185486,185827,186199,186693,187135,187530,null],
+"Connecticut":[45590,45697,45659,45744,45809,45815,45833,45855,45888,45916,45899,45467,45475,45695,45672,null],
+"Delaware":[13717,13769,13809,13849,13876,13892,13907,13954,13972,14069,14119,14164,14220,14402,14470,null],
+"District of Columbia":[3413,3420,3415,3418,3428,3438,3441,3454,3447,3445,3448,3460,3457,3452,3450,null],
+"Florida":[269295,269708,270268,271024,272435,273177,273619,274149,274922,275376,276289,276841,277420,278661,279787,null],
+"Georgia":[259875,261558,265597,271920,270335,271611,271398,272017,272318,272662,273086,267603,267582,270734,270830,null],
+"Hawaii":[9604,9615,9635,9662,9698,9738,9766,9781,9780,9799,9804,9837,9854,9850,10062,null],
+"Idaho":[99860,99485,99455,98649,100317,104836,105186,107376,115193,107568,109059,110573,118180,122290,121070,null],
+"Illinois":[293049,293203,302998,305872,306086,306320,306524,306614,306576,306658,306748,306803,306859,306914,306955,null],
+"Indiana":[200159,202501,203080,203569,201924,201961,201855,202417,202864,202707,203045,204481,203238,202750,203716,null],
+"Iowa":[234497,234596,234803,234793,234073,234738,235318,235048,235375,235549,235669,235971,236185,236440,236399,null],
+"Kansas":[286820,286632,286914,287100,286701,287076,289928,289948,290247,286606,286087,284244,283914,283863,283908,null],
+"Kentucky":[165008,165130,165403,165944,166286,166588,166815,167092,167399,166971,167145,166967,166579,166575,166608,null],
+"Louisiana":[129003,130509,129759,130038,130024,130035,130022,130020,130027,134115,134135,138441,138614,139489,139986,null],
+"Maine":[47102,46883,46982,46879,46947,46964,46943,46851,46756,46736,46801,46775,46797,46808,46836,null],
+"Maryland":[69222,70883,71013,71126,70303,70399,70650,70792,70899,71129,71244,71406,71548,71670,71755,null],
+"Massachusetts":[76576,76707,76743,76852,76873,76657,77262,77557,77713,77730,77804,77835,77611,77922,78036,null],
+"Michigan":[256503,256730,256658,256806,256747,257059,256364,256207,256547,256579,256295,256175,256181,256171,256161,null],
+"Minnesota":[283813,284877,285180,285084,285083,285083,285325,286708,287080,290618,291814,293788,294498,294335,293111,null],
+"Mississippi":[156606,156492,156957,156999,158491,160516,161016,161909,162053,162088,162160,162169,162644,163972,164015,null],
+"Missouri":[270902,272839,273596,273589,272976,273005,276495,276619,277118,277504,278101,278579,278524,279052,279382,null],
+"Montana":[152572,152799,152864,152940,153061,153110,150316,150257,150282,150446,150133,150277,152144,152430,152557,null],
+"Nebraska":[190462,190364,190761,190716,190932,192178,193308,193712,193921,193996,194080,194249,194592,194650,194165,null],
+"Nevada":[75164,78726,82211,85323,90813,92983,90345,101666,102246,100805,100941,99755,100107,100564,100878,null],
+"New Hampshire":[33093,33080,33167,33156,33243,33263,33307,33328,33359,33391,33448,33548,33581,33619,33629,null],
+"New Jersey":[85279,85222,85394,85557,85266,85318,85343,85000,85047,85108,85191,84780,84782,84663,84788,null],
+"New Mexico":[142612,142827,142863,147600,143255,144629,144867,161015,161749,150216,150747,150973,150981,151235,151150,null],
+"New York":[242660,242618,242624,242395,242447,241537,239626,239763,239580,240489,240827,241196,241227,241032,244006,null],
+"North Carolina":[223690,224197,224795,225168,225973,226054,226567,227544,228365,229011,229902,230167,230621,231528,232230,null],
+"North Dakota":[175974,175996,175997,176509,176613,176746,177281,177882,178607,178845,179369,179351,179395,179485,179721,null],
+"Ohio":[262434,262678,262781,262851,262166,262244,262350,262377,262474,262492,262465,262073,262271,262279,262426,null],
+"Oklahoma":[234296,234228,234324,234633,234129,234257,234852,234729,241629,238754,239687,240166,240237,240526,240934,null],
+"Oregon":[122246,122281,122520,146468,150973,151099,151079,162575,162554,162101,161989,162857,162313,162359,162161,null],
+"Pennsylvania":[249815,249982,250061,250199,250380,250428,251121,251271,251433,251708,252038,252115,254100,254485,253310,null],
+"Rhode Island":[13702,13672,13658,12915,12762,12787,12796,12741,12713,12664,12737,12737,13599,13613,13801,null],
+"South Carolina":[139514,139480,140016,140106,160359,160386,160031,162694,164033,166594,166541,166568,162583,161630,165046,null],
+"South Dakota":[167685,167727,167713,167652,167800,167783,167706,167838,167697,166635,166098,165268,166179,166218,166354,null],
+"Tennessee":[199059,201857,202053,202185,202310,202574,202891,203474,203736,203850,203899,204241,204461,204154,203608,null],
+"Texas":[670335,674296,675296,675580,677575,677577,677774,679917,680981,683533,686281,698839,701447,699229,707436,null],
+"Utah":[94843,95872,96562,97448,97273,97575,98432,103208,102410,102031,102452,102672,102856,103220,103919,null],
+"Vermont":[29552,29382,29351,29301,29219,29269,29273,29276,29272,29273,29262,29261,29212,29259,29224,null],
+"Virginia":[161305,161377,161696,161914,162592,162937,163301,163648,163986,164132,164585,164769,164648,165051,165145,null],
+"Washington":[173658,173554,173854,171031,169011,166908,167049,167112,167542,167632,168271,165099,165275,165370,164099,null],
+"West Virginia":[79561,79640,79728,79891,79934,79926,79933,80114,80104,80167,80176,80135,80229,80268,80879,null],
+"Wisconsin":[237484,237642,237872,238025,238240,238609,238834,239027,239163,239318,239526,239518,239673,239879,239946,null],
+"Wyoming":[58387,58919,59233,60454,60381,60311,59076,63319,61768,62620,62575,62588,62615,62476,65853,null]
+};
+
+const GEOS=Object.keys(POP);
+const STATE_GEOS=GEOS.filter(g=>g!=="United States");
+
+function vmtpc(geo,i){return VMT[geo][i]&&POP[geo][i]?(VMT[geo][i]*1e6/POP[geo][i]):0;}
+function lmpc(geo,i){const lv=LM[geo][i];return (lv!=null&&POP[geo][i])?(lv/POP[geo][i]*1000):null;}
+// lmpc returns lane miles per 1,000 persons
+function vmtlm(geo,i){const lv=LM[geo][i];return (lv!=null&&lv>0)?(VMT[geo][i]*1e6/lv):null;}
+// vmtlm returns VMT miles per lane mile
+
+let tabs=[
+  {geos:["United States"],charts:{}},
+  {geos:["United States"],charts:{}},
+  {},
+  {}
+];
+let mapModes={1:0,2:0,3:0};
+let t3sortDir='desc'; // 'desc' = high→low (default), 'asc' = low→high
+function toggleSortDir(){
+  t3sortDir=t3sortDir==='desc'?'asc':'desc';
+  const btn=document.getElementById('t3dir');
+  btn.textContent=t3sortDir==='desc'?'↓':'↑';
+  btn.title=t3sortDir==='desc'?'Descending':'Ascending';
+  btn.style.color=t3sortDir==='asc'?'var(--teal2)':'var(--text2)';
+  renderTab3();
+}
+
+function getR(t){
+  const s=parseInt(document.getElementById('t'+(t+1)+'s').value);
+  const e=parseInt(document.getElementById('t'+(t+1)+'e').value);
+  return [Math.min(s,e),Math.max(s,e)];
+}
+
+function syncRange(t){
+  const s=parseInt(document.getElementById('t'+(t+1)+'s').value);
+  const e=parseInt(document.getElementById('t'+(t+1)+'e').value);
+  document.getElementById('t'+(t+1)+'sl').textContent=YRS[Math.min(s,e)];
+  document.getElementById('t'+(t+1)+'el').textContent=YRS[Math.max(s,e)];
+  if(t===0)renderTab1();
+  if(t===1)renderTab2();
+  if(t===2)renderTab3();
+  if(t===3)renderTab4();
+}
+
+function populateSels(){
+  [0,1].forEach(t=>{
+    const sel=document.getElementById('t'+(t+1)+'geo');
+    GEOS.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);});
+  });
+}
+
+function addGeo(t){
+  const sel=document.getElementById('t'+(t+1)+'geo');
+  const geo=sel.value; if(!geo)return;
+  if(tabs[t].geos.includes(geo))return;
+  if(tabs[t].geos.length>=3)return;
+  tabs[t].geos.push(geo);
+  renderPills(t);
+  if(t===0)renderTab1();
+  if(t===1)renderTab2();
+}
+
+function removeGeo(t,geo){
+  tabs[t].geos=tabs[t].geos.filter(g=>g!==geo);
+  if(!tabs[t].geos.length)tabs[t].geos=["United States"];
+  renderPills(t);
+  if(t===0)renderTab1();
+  if(t===1)renderTab2();
+}
+
+function renderPills(t){
+  const c=document.getElementById('t'+(t+1)+'pills');
+  c.innerHTML=tabs[t].geos.map((g,i)=>`<span class="gpill ${PCLS[i]}">${g}<span class="rx" onclick="removeGeo(${t},'${g.replace(/'/g,"\\'")}')">×</span></span>`).join('');
+  document.getElementById('t'+(t+1)+'add').disabled=tabs[t].geos.length>=3;
+}
+
+let chartReg={};
+function dc(id){if(chartReg[id]){chartReg[id].destroy();delete chartReg[id];}}
+function nc(id,cfg){dc(id);chartReg[id]=new Chart(document.getElementById(id),cfg);return chartReg[id];}
+
+function renderLeg(id,geos,mode){
+  // One color per geography; line style = solid (Pop), dashed (VMT/VMT-per-cap), dotted (LM)
+  const el=document.getElementById(id);
+  el.innerHTML=geos.map((g,i)=>{
+    const c=GEO_C[i];
+    if(mode==='raw'){
+      return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} Pop.</span>`+
+             `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} VMT</span>`;
+    }
+    if(mode==='pc'){
+      return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} VMT/cap</span>`+
+             `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} Pop.</span>`;
+    }
+    return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} Pop.</span>`+
+           `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} VMT/cap</span>`;
+  }).join('');
+}
+
+// ---- TAB 1 ----
+// LM data only goes to index 14 (2024); index 15 (2025) is null
+const LM_MAX_IDX = 14; // last valid LM index
+
+function renderTab1(){
+  const [s,e]=getR(0);
+  const lbls=YRS.slice(s,e+1).map(String);
+  const geos=tabs[0].geos;
+  const chartSel=document.getElementById('t1chartsel').value; // 'pv','pl','lv'
+
+  // ---- Dual-axis raw chart ----
+  const ds1=[];
+  let leftLabel,rightLabel,leftColor,rightColor,leftKey,rightKey,leftFmt,rightFmt,leftCB,rightCB;
+
+  if(chartSel==='pv'){
+    leftKey='POP'; rightKey='VMT';
+    leftLabel='Population'; rightLabel='VMT (millions)';
+    leftColor=POP_C; rightColor=VMT_C;
+    leftFmt=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v.toLocaleString();
+    rightFmt=v=>v.toLocaleString();
+    leftCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString();
+    rightCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString()+'M mi';
+    document.getElementById('t1rawsub').innerHTML='Solid lines = Population (left axis) &nbsp;·&nbsp; Dashed lines = VMT in millions (right axis)';
+  } else if(chartSel==='pl'){
+    leftKey='POP'; rightKey='LM';
+    leftLabel='Population'; rightLabel='Lane Miles';
+    leftColor=POP_C; rightColor=LM_C;
+    leftFmt=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v.toLocaleString();
+    rightFmt=v=>(v/1e6).toFixed(2)+'M';
+    leftCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString();
+    rightCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString();
+    document.getElementById('t1rawsub').innerHTML='Solid lines = Population (left axis) &nbsp;·&nbsp; Dashed lines = Lane Miles (right axis) &nbsp;·&nbsp; <em>Lane Miles through 2024 only</em>';
+  } else {
+    leftKey='LM'; rightKey='VMT';
+    leftLabel='Lane Miles'; rightLabel='VMT (millions)';
+    leftColor=LM_C; rightColor=VMT_C;
+    leftFmt=v=>(v/1e6).toFixed(2)+'M';
+    rightFmt=v=>v.toLocaleString();
+    leftCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString();
+    rightCB=(ctx)=>ctx.dataset.label+': '+ctx.raw.toLocaleString()+'M mi';
+    document.getElementById('t1rawsub').innerHTML='Solid lines = Lane Miles (left axis) &nbsp;·&nbsp; Dashed lines = VMT in millions (right axis) &nbsp;·&nbsp; <em>Lane Miles through 2024 only</em>';
+  }
+
+  const DATA_L = leftKey==='POP'?POP:leftKey==='VMT'?VMT:LM;
+  const DATA_R = rightKey==='POP'?POP:rightKey==='VMT'?VMT:LM;
+
+  // Build legend for dual-axis chart
+  // Dual-axis chart legend — one color per geo, solid=left metric, dashed=right metric
+  const legEl=document.getElementById('t1leg');
+  legEl.innerHTML=geos.map((g,i)=>{
+    const c=GEO_C[i];
+    return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} ${leftLabel}</span>`+
+           `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} ${rightLabel}</span>`;
+  }).join('');
+
+  geos.forEach((g,i)=>{
+    const c=GEO_C[i];
+    const leftData=YRS.slice(s,e+1).map((_,j)=>{const v=DATA_L[g]?DATA_L[g][s+j]:null;return v!=null?v:null;});
+    const rightData=YRS.slice(s,e+1).map((_,j)=>{const v=DATA_R[g]?DATA_R[g][s+j]:null;return v!=null?v:null;});
+    ds1.push({label:g+' '+leftLabel,data:leftData,borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,yAxisID:'yL',borderDash:[],spanGaps:false});
+    ds1.push({label:g+' '+rightLabel,data:rightData,borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,yAxisID:'yR',borderDash:[5,3],spanGaps:false});
+  });
+
+  // Axis label color uses first geo's color as reference
+  nc('c1raw',{type:'line',data:{labels:lbls,datasets:ds1},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const isL=ctx.dataset.yAxisID==='yL';return ctx.raw!=null?(isL?leftCB(ctx):rightCB(ctx)):ctx.dataset.label+': N/A';},}},},scales:{x:{grid:{color:'#e8eaf0'},ticks:{color:'#6b7a90',font:{size:11}}},yL:{position:'left',title:{display:true,text:leftLabel,color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>leftFmt(v)},grid:{color:'#e8edf5'}},yR:{position:'right',title:{display:true,text:rightLabel,color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>rightFmt(v)},grid:{drawOnChartArea:false}}}}});
+
+  // ---- Indexed chart — always Pop + VMT + Lane Miles ----
+  const ds2=[];
+  geos.forEach((g,i)=>{
+    const c=GEO_C[i];
+    const pb=POP[g][s],vb=VMT[g][s],lb=LM[g][s];
+    ds2.push({label:g+' Pop',data:YRS.slice(s,e+1).map((_,j)=>pb?+(POP[g][s+j]/pb).toFixed(4):null),borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,borderDash:[],spanGaps:false});
+    ds2.push({label:g+' VMT',data:YRS.slice(s,e+1).map((_,j)=>vb?+(VMT[g][s+j]/vb).toFixed(4):null),borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,borderDash:[5,3],spanGaps:false});
+    ds2.push({label:g+' Lane Miles',data:YRS.slice(s,e+1).map((_,j)=>{const lv=LM[g][s+j];return (lb&&lv!=null)?+(lv/lb).toFixed(4):null;}),borderColor:c,borderWidth:2,pointRadius:3,tension:.3,borderDash:[2,2],spanGaps:false});
+  });
+
+  // Indexed chart legend — same color per geo, three line styles
+  document.getElementById('t1idxleg').innerHTML=geos.map((g,i)=>{
+    const c=GEO_C[i];
+    return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} Pop</span>`+
+           `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} VMT</span>`+
+           `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dotted ${c}"></span>${g} Lane Mi</span>`;
+  }).join('');
+
+  nc('c1idx',{type:'line',data:{labels:lbls,datasets:ds2},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw!=null?ctx.dataset.label+': '+ctx.raw.toFixed(3)+'x':ctx.dataset.label+': N/A'}}},scales:{x:{grid:{color:'#e8eaf0'},ticks:{color:'#6b7a90',font:{size:11}}},y:{title:{display:true,text:'Index (base=1.0)',color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>v.toFixed(2)+'x'},grid:{color:'#e8eaf0'}}}}});
+
+  // ---- Highlights for dual-axis chart ----
+  const lmEnd=Math.min(e,LM_MAX_IDX);
+  const h1=geos.map((g,i)=>{
+    const pc=((POP[g][e]-POP[g][s])/POP[g][s]*100).toFixed(1);
+    const vc=((VMT[g][e]-VMT[g][s])/VMT[g][s]*100).toFixed(1);
+    const lb=LM[g][s],le=LM[g][lmEnd];
+    const lc=lb&&le?((le-lb)/lb*100).toFixed(1):null;
+    const col=GEO_C[i];
+    return `<div class="hl" style="border-left-color:${col};background:${col}18"><div class="hl-lab" style="color:${col}">${g}</div>Pop ${pc>=0?'▲':'▼'}${Math.abs(pc)}% &nbsp;·&nbsp; VMT ${vc>=0?'▲':'▼'}${Math.abs(vc)}% &nbsp;·&nbsp; Lane Miles ${lc!=null?(lc>=0?'▲':'▼')+Math.abs(lc)+'%':'N/A'} &nbsp;·&nbsp; ${YRS[s]}–${YRS[e]}</div>`;
+  }).join('');
+  document.getElementById('t1hl').innerHTML=h1;
+
+  // ---- Highlights for indexed chart ----
+  const h2=geos.map((g,i)=>{
+    const pi=(POP[g][e]/POP[g][s]).toFixed(3);
+    const vi=(VMT[g][e]/VMT[g][s]).toFixed(3);
+    const lb=LM[g][s],le=LM[g][lmEnd];
+    const li=lb&&le?(le/lb).toFixed(3):null;
+    const col=GEO_C[i];
+    const note=parseFloat(pi)>parseFloat(vi)?'Pop grew faster than VMT':parseFloat(vi)>parseFloat(pi)?'VMT grew faster than Pop':'Equal growth';
+    return `<div class="hl" style="border-left-color:${col};background:${col}18"><div class="hl-lab" style="color:${col}">${g}</div>Pop: ${pi}x &nbsp;·&nbsp; VMT: ${vi}x &nbsp;·&nbsp; Lane Miles: ${li?li+'x (thru 2024)':'N/A'} &nbsp;·&nbsp; <strong>${note}</strong></div>`;
+  }).join('');
+  document.getElementById('t1idxhl').innerHTML=h2;
+}
+
+// ---- TAB 2 ----
+function renderTab2(){
+  const [s,e]=getR(1);
+  const lbls=YRS.slice(s,e+1).map(String);
+  const geos=tabs[1].geos;
+  const chartSel=document.getElementById('t2chartsel').value;
+
+  // All pairs involving LM or VMT/LM need cap at 2024
+  const usesLM=['pl','pvm','lv','vvm','lvm'].includes(chartSel);
+  const lmEnd=Math.min(e,LM_MAX_IDX);
+
+  // ---- Dual-axis config for all 6 pairs ----
+  let leftLabel,rightLabel,leftFmt,rightFmt,leftCB,rightCB,leftAxisLabel,rightAxisLabel;
+  let leftData_fn, rightData_fn;
+
+  const fmtPop=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v.toLocaleString();
+  const fmtVpc=v=>Math.round(v).toLocaleString()+' mi/person';
+  const fmtLmpc=v=>v!=null?v.toFixed(3)+' LM/1k':'N/A';
+  const fmtVlm=v=>v!=null?v.toFixed(1)+' mi/LM':'N/A';
+
+  const configs={
+    pv: {ll:'Population',    rl:'VMT/Cap',        la:'Population',                  ra:'VMT per capita (miles/person)',
+         lf:fmtPop,          rf:v=>v.toLocaleString(),
+         lcb:ctx=>ctx.dataset.label+': '+ctx.raw.toLocaleString(),
+         rcb:ctx=>ctx.dataset.label+': '+fmtVpc(ctx.raw),
+         ld:(g,j)=>POP[g][s+j],   rd:(g,j)=>Math.round(vmtpc(g,s+j)),
+         sub:'Solid = Population (left) &nbsp;·&nbsp; Dashed = VMT per capita (right)'},
+    pl: {ll:'Population',    rl:'LM/Cap',          la:'Population',                  ra:'Lane Miles per 1,000 persons',
+         lf:fmtPop,          rf:v=>v!=null?v.toFixed(3):'N/A',
+         lcb:ctx=>ctx.dataset.label+': '+ctx.raw.toLocaleString(),
+         rcb:ctx=>ctx.dataset.label+': '+fmtLmpc(ctx.raw),
+         ld:(g,j)=>POP[g][s+j],   rd:(g,j)=>lmpc(g,s+j),
+         sub:'Solid = Population (left) &nbsp;·&nbsp; Dashed = Lane Miles/capita (right) &nbsp;·&nbsp; <em>LM through 2024</em>'},
+    pvm:{ll:'Population',    rl:'VMT/Lane Mile',   la:'Population',                  ra:'VMT per lane mile (miles/lane mile)',
+         lf:fmtPop,          rf:v=>v!=null?v.toFixed(1):'N/A',
+         lcb:ctx=>ctx.dataset.label+': '+ctx.raw.toLocaleString(),
+         rcb:ctx=>ctx.dataset.label+': '+fmtVlm(ctx.raw),
+         ld:(g,j)=>POP[g][s+j],   rd:(g,j)=>vmtlm(g,s+j),
+         sub:'Solid = Population (left) &nbsp;·&nbsp; Dashed = VMT per lane mile (right) &nbsp;·&nbsp; <em>LM through 2024</em>'},
+    lv: {ll:'VMT/Cap',       rl:'LM/Cap',          la:'VMT per capita (miles/person)',ra:'Lane Miles per 1,000 persons',
+         lf:v=>v.toLocaleString(), rf:v=>v!=null?v.toFixed(3):'N/A',
+         lcb:ctx=>ctx.dataset.label+': '+fmtVpc(ctx.raw),
+         rcb:ctx=>ctx.dataset.label+': '+fmtLmpc(ctx.raw),
+         ld:(g,j)=>Math.round(vmtpc(g,s+j)), rd:(g,j)=>lmpc(g,s+j),
+         sub:'Solid = VMT/capita (left) &nbsp;·&nbsp; Dashed = Lane Miles/capita (right) &nbsp;·&nbsp; <em>LM through 2024</em>'},
+    vvm:{ll:'VMT/Cap',       rl:'VMT/Lane Mile',   la:'VMT per capita (miles/person)',ra:'VMT per lane mile (miles/lane mile)',
+         lf:v=>v.toLocaleString(), rf:v=>v!=null?v.toFixed(1):'N/A',
+         lcb:ctx=>ctx.dataset.label+': '+fmtVpc(ctx.raw),
+         rcb:ctx=>ctx.dataset.label+': '+fmtVlm(ctx.raw),
+         ld:(g,j)=>Math.round(vmtpc(g,s+j)), rd:(g,j)=>vmtlm(g,s+j),
+         sub:'Solid = VMT/capita (left) &nbsp;·&nbsp; Dashed = VMT/lane mile (right) &nbsp;·&nbsp; <em>LM through 2024</em>'},
+    lvm:{ll:'LM/Cap',        rl:'VMT/Lane Mile',   la:'Lane Miles per 1,000 persons', ra:'VMT per lane mile (miles/lane mile)',
+         lf:v=>v!=null?v.toFixed(3):'N/A', rf:v=>v!=null?v.toFixed(1):'N/A',
+         lcb:ctx=>ctx.dataset.label+': '+fmtLmpc(ctx.raw),
+         rcb:ctx=>ctx.dataset.label+': '+fmtVlm(ctx.raw),
+         ld:(g,j)=>lmpc(g,s+j), rd:(g,j)=>vmtlm(g,s+j),
+         sub:'Solid = Lane Miles/capita (left) &nbsp;·&nbsp; Dashed = VMT/lane mile (right) &nbsp;·&nbsp; <em>LM through 2024</em>'}
+  };
+
+  const cfg=configs[chartSel];
+  document.getElementById('t2rawsub').innerHTML=cfg.sub;
+
+  // ---- Dual-axis legend ----
+  document.getElementById('t2leg').innerHTML=geos.map((g,i)=>{
+    const c=GEO_C[i];
+    return `<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} ${cfg.ll}</span>`+
+           `<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} ${cfg.rl}</span>`;
+  }).join('');
+
+  // ---- Dual-axis datasets ----
+  const ds1=[];
+  geos.forEach((g,i)=>{
+    const c=GEO_C[i];
+    ds1.push({label:g+' '+cfg.ll,data:YRS.slice(s,e+1).map((_,j)=>cfg.ld(g,j)),borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,yAxisID:'yL',borderDash:[],spanGaps:false});
+    ds1.push({label:g+' '+cfg.rl,data:YRS.slice(s,e+1).map((_,j)=>cfg.rd(g,j)),borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,yAxisID:'yR',borderDash:[5,3],spanGaps:false});
+  });
+
+  nc('c2raw',{type:'line',data:{labels:lbls,datasets:ds1},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>{const isL=ctx.dataset.yAxisID==='yL';return ctx.raw!=null?(isL?cfg.lcb(ctx):cfg.rcb(ctx)):ctx.dataset.label+': N/A';}}}},scales:{x:{grid:{color:'#e8eaf0'},ticks:{color:'#6b7a90',font:{size:11}}},yL:{position:'left',title:{display:true,text:cfg.la,color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>cfg.lf(v)},grid:{color:'#e8edf5'}},yR:{position:'right',title:{display:true,text:cfg.ra,color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>cfg.rf(v)},grid:{drawOnChartArea:false}}}}});
+
+  // ---- Indexed chart — checkboxes control which metrics show ----
+  const i2Pop  = document.getElementById('i2_pop').checked;
+  const i2Vpc  = document.getElementById('i2_vpc').checked;
+  const i2Lmpc = document.getElementById('i2_lmpc').checked;
+  const i2Vlm  = document.getElementById('i2_vlm').checked;
+  // Guard: at least one must be checked
+  if(![i2Pop,i2Vpc,i2Lmpc,i2Vlm].some(Boolean)){
+    document.getElementById('i2_pop').checked=true; return renderTab2();
+  }
+
+  const ds2=[];
+  geos.forEach((g,i)=>{
+    const c=GEO_C[i];
+    const pb=POP[g][s], vb=vmtpc(g,s), lb=lmpc(g,s), vb2=vmtlm(g,s);
+    if(i2Pop)  ds2.push({label:g+' Pop',     data:YRS.slice(s,e+1).map((_,j)=>pb?+(POP[g][s+j]/pb).toFixed(4):null),                                borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,borderDash:[],        spanGaps:false});
+    if(i2Vpc)  ds2.push({label:g+' VMT/cap', data:YRS.slice(s,e+1).map((_,j)=>vb?+(vmtpc(g,s+j)/vb).toFixed(4):null),                              borderColor:c,borderWidth:2.5,pointRadius:3,tension:.3,borderDash:[5,3],     spanGaps:false});
+    if(i2Lmpc) ds2.push({label:g+' LM/cap',  data:YRS.slice(s,e+1).map((_,j)=>{const lv=lmpc(g,s+j);  return (lb&&lv!=null)?+(lv/lb).toFixed(4):null;}),  borderColor:c,borderWidth:2,  pointRadius:3,tension:.3,borderDash:[2,2],     spanGaps:false});
+    if(i2Vlm)  ds2.push({label:g+' VMT/LM',  data:YRS.slice(s,e+1).map((_,j)=>{const vv=vmtlm(g,s+j); return (vb2&&vv!=null)?+(vv/vb2).toFixed(4):null;}), borderColor:c,borderWidth:2,  pointRadius:3,tension:.3,borderDash:[8,3,2,3], spanGaps:false});
+  });
+
+  // Indexed legend — only show checked metrics
+  document.getElementById('t2idxleg').innerHTML=geos.map((g,i)=>{
+    const c=GEO_C[i];
+    let items='';
+    if(i2Pop)  items+=`<span class="leg-item"><span class="leg-sq" style="background:${c}"></span>${g} Pop</span>`;
+    if(i2Vpc)  items+=`<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c}"></span>${g} VMT/cap</span>`;
+    if(i2Lmpc) items+=`<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dotted ${c}"></span>${g} LM/cap</span>`;
+    if(i2Vlm)  items+=`<span class="leg-item"><span style="display:inline-block;width:18px;border-top:2px dashed ${c};opacity:.6"></span><span style="display:inline-block;width:4px;height:2px;background:${c};margin:0 1px;vertical-align:middle"></span>${g} VMT/LM</span>`;
+    return items;
+  }).join('');
+
+  nc('c2idx',{type:'line',data:{labels:lbls,datasets:ds2},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.raw!=null?ctx.dataset.label+': '+ctx.raw.toFixed(3)+'x':ctx.dataset.label+': N/A'}}},scales:{x:{grid:{color:'#e8eaf0'},ticks:{color:'#6b7a90',font:{size:11}}},y:{title:{display:true,text:'Index (base=1.0)',color:'#3d4a5c',font:{size:11}},ticks:{color:'#3d4a5c',font:{size:10},callback:v=>v.toFixed(2)+'x'},grid:{color:'#e8eaf0'}}}}});
+
+  // ---- Dual-axis highlights ----
+  const h1=geos.map((g,i)=>{
+    const col=GEO_C[i];
+    const eU=usesLM?lmEnd:e;
+    const vpc=((vmtpc(g,eU)-vmtpc(g,s))/vmtpc(g,s)*100).toFixed(1);
+    const pcc=((POP[g][eU]-POP[g][s])/POP[g][s]*100).toFixed(1);
+    const lb=lmpc(g,s),le=lmpc(g,lmEnd);
+    const lcc=lb&&le?((le-lb)/lb*100).toFixed(1):null;
+    const vb2=vmtlm(g,s),ve2=vmtlm(g,lmEnd);
+    const vlmc=vb2&&ve2?((ve2-vb2)/vb2*100).toFixed(1):null;
+    let content;
+    if(chartSel==='pv')  content=`Pop ${pcc>=0?'▲':'▼'}${Math.abs(pcc)}% &nbsp;·&nbsp; VMT/cap ${vpc>=0?'▲':'▼'}${Math.abs(vpc)}% &nbsp;·&nbsp; ${YRS[eU]} VMT/cap: ${Math.round(vmtpc(g,eU)).toLocaleString()} mi/person`;
+    else if(chartSel==='pl')  content=`Pop ${pcc>=0?'▲':'▼'}${Math.abs(pcc)}% &nbsp;·&nbsp; LM/cap ${lcc!=null?(lcc>=0?'▲':'▼')+Math.abs(lcc)+'%':'N/A'}`;
+    else if(chartSel==='pvm') content=`Pop ${pcc>=0?'▲':'▼'}${Math.abs(pcc)}% &nbsp;·&nbsp; VMT/LM ${vlmc!=null?(vlmc>=0?'▲':'▼')+Math.abs(vlmc)+'%':'N/A'}`;
+    else if(chartSel==='lv')  content=`VMT/cap ${vpc>=0?'▲':'▼'}${Math.abs(vpc)}% &nbsp;·&nbsp; LM/cap ${lcc!=null?(lcc>=0?'▲':'▼')+Math.abs(lcc)+'%':'N/A'}`;
+    else if(chartSel==='vvm') content=`VMT/cap ${vpc>=0?'▲':'▼'}${Math.abs(vpc)}% &nbsp;·&nbsp; VMT/LM ${vlmc!=null?(vlmc>=0?'▲':'▼')+Math.abs(vlmc)+'%':'N/A'}`;
+    else                      content=`LM/cap ${lcc!=null?(lcc>=0?'▲':'▼')+Math.abs(lcc)+'%':'N/A'} &nbsp;·&nbsp; VMT/LM ${vlmc!=null?(vlmc>=0?'▲':'▼')+Math.abs(vlmc)+'%':'N/A'}`;
+    return `<div class="hl" style="border-left-color:${col};background:${col}18"><div class="hl-lab" style="color:${col}">${g}</div>${content}</div>`;
+  }).join('');
+  document.getElementById('t2hl').innerHTML=h1;
+
+  // ---- Indexed highlights ----
+  const h2=geos.map((g,i)=>{
+    const col=GEO_C[i];
+    const pi=(POP[g][e]/POP[g][s]).toFixed(3);
+    const vi=(vmtpc(g,e)/vmtpc(g,s)).toFixed(3);
+    const lb=lmpc(g,s),le=lmpc(g,lmEnd);
+    const li=lb&&le?(le/lb).toFixed(3):null;
+    const vb2=vmtlm(g,s),ve2=vmtlm(g,lmEnd);
+    const vli=vb2&&ve2?(ve2/vb2).toFixed(3):null;
+    return `<div class="hl" style="border-left-color:${col};background:${col}18"><div class="hl-lab" style="color:${col}">${g}</div>Pop: ${pi}x &nbsp;·&nbsp; VMT/cap: ${vi}x &nbsp;·&nbsp; LM/cap: ${li?li+'x':'N/A'} &nbsp;·&nbsp; VMT/LM: ${vli?vli+'x (thru 2024)':'N/A'}</div>`;
+  }).join('');
+  document.getElementById('t2idxhl').innerHTML=h2;
+}
+
+// ---- TAB 3 ----
+function renderTab3(){
+  const [s,e]=getR(2);
+  const sort=document.getElementById('t3sort').value;
+  const filt=document.getElementById('t3filt').value;
+
+  const showPop  = document.getElementById('chk_pop').checked;
+  const showVmt  = document.getElementById('chk_vmt').checked;
+  const showVpc  = document.getElementById('chk_vpc').checked;
+  const showLm   = document.getElementById('chk_lm').checked;
+  const showLmpc = document.getElementById('chk_lmpc').checked;
+  const showVlm  = document.getElementById('chk_vlm').checked;
+  const nMetrics = [showPop,showVmt,showVpc,showLm,showLmpc,showVlm].filter(Boolean).length;
+
+  if(nMetrics===0){document.getElementById('chk_pop').checked=true;return renderTab3();}
+
+  const noteEl=document.getElementById('t3_metric_note');
+  if(noteEl) noteEl.textContent=nMetrics===1?'Showing 1 metric':`Showing ${nMetrics} metrics`;
+
+  // LM data capped at 2024 (index 14)
+  const lmE=Math.min(e,LM_MAX_IDX);
+  const lmS=Math.min(s,LM_MAX_IDX);
+
+  // Helper to build a row object for any geography
+  function makeRow(g){
+    const lmSv=lmpc(g,lmS), lmEv=lmpc(g,lmE);
+    const lmRaw=LM[g][lmS], lmRawE=LM[g][lmE];
+    const vlmS=vmtlm(g,lmS), vlmE=vmtlm(g,lmE);
+    return {
+      g,
+      isUS: g==='United States',
+      pop:((POP[g][e]-POP[g][s])/POP[g][s]*100),
+      vmt:((VMT[g][e]-VMT[g][s])/VMT[g][s]*100),
+      vpc:((vmtpc(g,e)-vmtpc(g,s))/vmtpc(g,s)*100),
+      lm: lmRaw&&lmRawE?((lmRawE-lmRaw)/lmRaw*100):0,
+      lmpc: lmSv&&lmEv?((lmEv-lmSv)/lmSv*100):0,
+      vlm: vlmS&&vlmE?((vlmE-vlmS)/vlmS*100):0
+    };
+  }
+
+  const usRow=makeRow('United States');
+  let rows=STATE_GEOS.map(g=>makeRow(g));
+
+  const asc=t3sortDir==='asc';
+  if(sort==='pop')         rows.sort((a,b)=>asc?a.pop-b.pop:b.pop-a.pop);
+  else if(sort==='vmt')    rows.sort((a,b)=>asc?a.vmt-b.vmt:b.vmt-a.vmt);
+  else if(sort==='vmtpc')  rows.sort((a,b)=>asc?a.vpc-b.vpc:b.vpc-a.vpc);
+  else if(sort==='lm')     rows.sort((a,b)=>asc?a.lm-b.lm:b.lm-a.lm);
+  else if(sort==='lmpc')   rows.sort((a,b)=>asc?a.lmpc-b.lmpc:b.lmpc-a.lmpc);
+  else if(sort==='vlm')    rows.sort((a,b)=>asc?a.vlm-b.vlm:b.vlm-a.vlm);
+  else rows.sort((a,b)=>asc?b.g.localeCompare(a.g):a.g.localeCompare(b.g));
+
+  // Apply filter to states only (filters always use descending)
+  if(filt==='top15pop'){rows.sort((a,b)=>b.pop-a.pop);rows=rows.slice(0,15);}
+  else if(filt==='bot15pop'){rows.sort((a,b)=>a.pop-b.pop);rows=rows.slice(0,15);}
+  else if(filt==='top15vmt'){rows.sort((a,b)=>b.vmt-a.vmt);rows=rows.slice(0,15);}
+
+  // Insert US at its correct sorted position
+  const sortVal=r=>sort==='vmt'?r.vmt:sort==='vmtpc'?r.vpc:sort==='lm'?r.lm:sort==='lmpc'?r.lmpc:sort==='vlm'?r.vlm:sort==='alpha'?null:r.pop;
+  if(sort==='alpha'){
+    const insertIdx=rows.findIndex(r=>asc?r.g.localeCompare('United States')<0:r.g.localeCompare('United States')>0);
+    if(insertIdx===-1) rows.push(usRow); else rows.splice(insertIdx,0,usRow);
+  } else {
+    const usVal=sortVal(usRow);
+    const insertIdx=rows.findIndex(r=>asc?sortVal(r)>usVal:sortVal(r)<usVal);
+    if(insertIdx===-1) rows.push(usRow); else rows.splice(insertIdx,0,usRow);
+  }
+
+  const pxPerRow=nMetrics===1?22:nMetrics===2?30:nMetrics===3?40:nMetrics===4?50:60;
+  const h=Math.max(300,rows.length*pxPerRow+80);
+  document.getElementById('t3barwrap').style.height=h+'px';
+
+  const labels=rows.map(r=>r.isUS?'UNITED STATES':r.g);
+  const datasets=[];
+  if(showPop)  datasets.push({label:'Population % Δ',   data:rows.map(r=>+r.pop.toFixed(2)),  backgroundColor:rows.map(r=>r.isUS?'#0a3566':'#1565a8'),borderWidth:0,borderRadius:2});
+  if(showVmt)  datasets.push({label:'VMT % Δ',          data:rows.map(r=>+r.vmt.toFixed(2)),  backgroundColor:rows.map(r=>r.isUS?'#7a4a00':'#b8760a'),borderWidth:0,borderRadius:2});
+  if(showVpc)  datasets.push({label:'VMT/cap % Δ',      data:rows.map(r=>+r.vpc.toFixed(2)),  backgroundColor:rows.map(r=>r.isUS?'#054d36':'#0a7c5c'),borderWidth:0,borderRadius:2});
+  if(showLm)   datasets.push({label:'Lane Miles % Δ',   data:rows.map(r=>+r.lm.toFixed(2)),   backgroundColor:rows.map(r=>r.isUS?'#391e6e':'#5c3a9e'),borderWidth:0,borderRadius:2});
+  if(showLmpc) datasets.push({label:'LM/cap % Δ',       data:rows.map(r=>+r.lmpc.toFixed(2)), backgroundColor:rows.map(r=>r.isUS?'#7a1f1f':'#b83232'),borderWidth:0,borderRadius:2});
+  if(showVlm)  datasets.push({label:'VMT/Lane Mile % Δ',data:rows.map(r=>+r.vlm.toFixed(2)),  backgroundColor:rows.map(r=>r.isUS?'#005f6b':'#0097a7'),borderWidth:0,borderRadius:2});
+
+  // Plugin: bold + dark blue color for UNITED STATES y-axis tick
+  const boldUSPlugin={
+    id:'boldUS',
+    afterDraw(chart){
+      const yAxis=chart.scales.y; if(!yAxis)return;
+      const ctx=chart.ctx;
+      yAxis.ticks.forEach((tick,i)=>{
+        if(String(tick.label).trim()==='UNITED STATES'){
+          const y=yAxis.getPixelForTick(i);
+          const x=yAxis.right;
+          ctx.save();
+          ctx.clearRect(0,y-10,x+2,20);
+          ctx.font=`bold ${nMetrics===1?11:10}px "DM Sans",Arial,sans-serif`;
+          ctx.fillStyle='#0a3566';
+          ctx.textAlign='right';
+          ctx.textBaseline='middle';
+          ctx.fillText('UNITED STATES',x-4,y);
+          ctx.restore();
+        }
+      });
+    }
+  };
+
+  dc('c3bar');
+  const c3canvas=document.getElementById('c3bar');
+  chartReg['c3bar']=new Chart(c3canvas,{
+    type:'bar',
+    data:{labels,datasets},
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{title:{display:true,text:'% change',color:'#3d4a5c',font:{size:11}},
+           ticks:{color:'#6b7a90',font:{size:10},callback:v=>v+'%'},grid:{color:'#e8eaf0'}},
+        y:{ticks:{color:'#121a28',font:{size:nMetrics===1?11:10}},grid:{display:false}}
+      }
+    },
+    plugins:[boldUSPlugin]
+  });
+
+  // Custom tooltip
+  let c3tt=document.getElementById('c3tooltip');
+  if(!c3tt){
+    c3tt=document.createElement('div');
+    c3tt.id='c3tooltip';
+    c3tt.style.cssText='position:fixed;background:#0f1e35;color:white;padding:10px 14px;border-radius:8px;font-size:12px;pointer-events:none;display:none;z-index:9999;line-height:1.8;min-width:220px;box-shadow:0 4px 16px rgba(0,0,0,.35);';
+    document.body.appendChild(c3tt);
+  }
+  c3canvas.onmousemove=function(evt){
+    const chart=chartReg['c3bar'];
+    if(!chart)return;
+    const rect=c3canvas.getBoundingClientRect();
+    const y=evt.clientY-rect.top;
+    const ca=chart.chartArea;
+    if(y<ca.top||y>ca.bottom){c3tt.style.display='none';return;}
+    const idx=Math.floor((y-ca.top)/(ca.bottom-ca.top)*rows.length);
+    if(idx<0||idx>=rows.length){c3tt.style.display='none';return;}
+    const r=rows[idx];
+    c3tt.style.display='block';
+    c3tt.style.left=(evt.clientX+18)+'px';
+    c3tt.style.top=(evt.clientY-10)+'px';
+    const lmLabel=e>LM_MAX_IDX?` (${YRS[lmS]}–${YRS[lmE]})`:'';
+    const ttName=r.isUS?'UNITED STATES':r.g;
+    let html=`<div style="font-weight:700;font-size:13px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:5px;${r.isUS?'letter-spacing:.05em;color:#7bb8ff':''}">${ttName}</div>`;
+    if(showPop)  html+=`<div style="display:flex;align-items:center;gap:7px;margin-bottom:2px"><span style="width:10px;height:10px;border-radius:2px;background:#1565a8;display:inline-block;flex-shrink:0"></span><span>Population: <strong>${r.pop>=0?'+':''}${r.pop.toFixed(2)}%</strong></span></div>`;
+    if(showVmt)  html+=`<div style="display:flex;align-items:center;gap:7px;margin-bottom:2px"><span style="width:10px;height:10px;border-radius:2px;background:#b8760a;display:inline-block;flex-shrink:0"></span><span>VMT: <strong>${r.vmt>=0?'+':''}${r.vmt.toFixed(2)}%</strong></span></div>`;
+    if(showVpc)  html+=`<div style="display:flex;align-items:center;gap:7px;margin-bottom:2px"><span style="width:10px;height:10px;border-radius:2px;background:#0a7c5c;display:inline-block;flex-shrink:0"></span><span>VMT per capita: <strong>${r.vpc>=0?'+':''}${r.vpc.toFixed(2)}%</strong></span></div>`;
+    if(showLm)   html+=`<div style="display:flex;align-items:center;gap:7px;margin-bottom:2px"><span style="width:10px;height:10px;border-radius:2px;background:#5c3a9e;display:inline-block;flex-shrink:0"></span><span>Lane Miles${lmLabel}: <strong>${r.lm>=0?'+':''}${r.lm.toFixed(2)}%</strong></span></div>`;
+    if(showLmpc) html+=`<div style="display:flex;align-items:center;gap:7px;margin-bottom:2px"><span style="width:10px;height:10px;border-radius:2px;background:#b83232;display:inline-block;flex-shrink:0"></span><span>LM/capita${lmLabel}: <strong>${r.lmpc>=0?'+':''}${r.lmpc.toFixed(2)}%</strong></span></div>`;
+    if(showVlm)  html+=`<div style="display:flex;align-items:center;gap:7px"><span style="width:10px;height:10px;border-radius:2px;background:#0097a7;display:inline-block;flex-shrink:0"></span><span>VMT/Lane Mile${lmLabel}: <strong>${r.vlm>=0?'+':''}${r.vlm.toFixed(2)}%</strong></span></div>`;
+    c3tt.innerHTML=html;
+  };
+  c3canvas.onmouseleave=function(){c3tt.style.display='none';};
+
+  const top=rows.reduce((a,b)=>b.pop>a.pop?b:a);
+  const bot=rows.reduce((a,b)=>b.pop<a.pop?b:a);
+  const topv=rows.reduce((a,b)=>b.vmt>a.vmt?b:a);
+  const neg=rows.filter(r=>r.pop<0).length;
+  document.getElementById('t3hl').innerHTML=`
+    <div class="hl"><div class="hl-lab">Fastest growing</div>${top.g} — pop +${top.pop.toFixed(1)}%</div>
+    <div class="hl teal"><div class="hl-lab">VMT leader</div>${topv.g} — VMT +${topv.vmt.toFixed(1)}%</div>
+    <div class="hl gold"><div class="hl-lab">Population loss</div>${bot.g} — pop ${bot.pop.toFixed(1)}% · ${neg} states lost population</div>`;
+  renderMap(3);
+}
+
+// ---- TAB 4: SCATTER ----
+// 4-quadrant classification based on medians of X and Y variables
+// Q1: X >= median, Y >= median  → GREEN  (both above median)
+// Q2: X >= median, Y <  median  → BLUE   (X above, Y below)
+// Q3: X <  median, Y >= median  → ORANGE (X below, Y above)
+// Q4: X <  median, Y <  median  → RED    (both below median)
+
+const Q_COLOR={Q1:'#27ae60',Q2:'#1565a8',Q3:'#e67e22',Q4:'#c0392b'};
+
+function getQLabelSet(xLabel,yLabel){
+  return {
+    Q1:`${xLabel} above · ${yLabel} above median`,
+    Q2:`${xLabel} above · ${yLabel} below median`,
+    Q3:`${xLabel} below · ${yLabel} above median`,
+    Q4:`${xLabel} below · ${yLabel} below median`
+  };
+}
+
+function median(arr){
+  const s=[...arr].sort((a,b)=>a-b);
+  const m=Math.floor(s.length/2);
+  return s.length%2?s[m]:(s[m-1]+s[m])/2;
+}
+
+// Classify rows by quadrant relative to medians of x and y
+function classifyRows4(rows){
+  const medX=median(rows.map(r=>r.x));
+  const medY=median(rows.map(r=>r.y));
+  return {rows:rows.map(r=>{
+    const q=r.x>=medX?(r.y>=medY?'Q1':'Q2'):(r.y>=medY?'Q3':'Q4');
+    return {...r,cat:q};
+  }),medX,medY};
+}
+
+function renderTab4(){
+  const [s,e]=getR(3);
+  const filt=document.getElementById('t4filt').value;
+  const chartSel=document.getElementById('t4chartsel').value; // 'pv','plm','lmv'
+
+  // LM cap
+  const usesLM=chartSel==='plm'||chartSel==='lmv';
+  const lmNote=document.getElementById('t4lmnote');
+  lmNote.style.display=usesLM?'block':'none';
+  const eEff=usesLM?Math.min(e,LM_MAX_IDX):e;
+  const sEff=usesLM?Math.min(s,LM_MAX_IDX):s;
+
+  // Axis config per scatter choice
+  let xKey,yKey,xLabel,yLabel;
+  if(chartSel==='pv'){
+    xKey='pop'; yKey='vmt'; xLabel='Pop % Δ'; yLabel='VMT % Δ';
+    document.getElementById('t4sub').textContent='Each dot is a state. X = Population % change · Y = VMT % change · Colors based on medians.';
+  } else if(chartSel==='plm'){
+    xKey='pop'; yKey='lm'; xLabel='Pop % Δ'; yLabel='Lane Miles % Δ';
+    document.getElementById('t4sub').textContent='Each dot is a state. X = Population % change · Y = Lane Miles % change (thru 2024) · Colors based on medians.';
+  } else {
+    xKey='lm'; yKey='vmt'; xLabel='Lane Miles % Δ'; yLabel='VMT % Δ';
+    document.getElementById('t4sub').textContent='Each dot is a state. X = Lane Miles % change (thru 2024) · Y = VMT % change · Colors based on medians.';
+  }
+
+  const qLabels=getQLabelSet(xLabel,yLabel);
+
+  // Dynamic scatter legend — explicit variable names, same style as map legend
+  const legendDefs=[
+    {cat:'Q1',color:'#27ae60',textColor:'#1a6e38',name:'Green'},
+    {cat:'Q2',color:'#1565a8',textColor:'#0c447c',name:'Blue'},
+    {cat:'Q3',color:'#e67e22',textColor:'#a04e00',name:'Orange'},
+    {cat:'Q4',color:'#c0392b',textColor:'#8b1a1a',name:'Red'},
+  ];
+  document.getElementById('t4legend').innerHTML=legendDefs.map(d=>
+    `<span style="display:flex;align-items:center;gap:6px">
+      <span style="width:12px;height:12px;border-radius:50%;background:${d.color};display:inline-block;flex-shrink:0"></span>
+      <strong style="color:${d.textColor}">${d.name}</strong>&nbsp;— ${qLabels[d.cat]}
+    </span>`
+  ).join('');
+
+  // Build rows
+  let baseRows=STATE_GEOS.map(g=>{
+    const pop=(POP[g][eEff]-POP[g][sEff])/POP[g][sEff]*100;
+    const vmt=(VMT[g][eEff]-VMT[g][sEff])/VMT[g][sEff]*100;
+    const lmS=LM[g][sEff],lmE=LM[g][eEff];
+    const lm=lmS&&lmE?(lmE-lmS)/lmS*100:0;
+    const x=chartSel==='pv'?pop:chartSel==='plm'?pop:lm;
+    const y=chartSel==='pv'?vmt:chartSel==='plm'?lm:vmt;
+    return {g,x,y,pop,vmt,lm};
+  });
+
+  // Filters
+  if(filt==='top15vmt'){const tmp=[...baseRows].sort((a,b)=>b.vmt-a.vmt);const ns=new Set(tmp.slice(0,15).map(r=>r.g));baseRows=baseRows.filter(r=>ns.has(r.g));}
+  else if(filt==='top15pop'){const tmp=[...baseRows].sort((a,b)=>b.pop-a.pop);const ns=new Set(tmp.slice(0,15).map(r=>r.g));baseRows=baseRows.filter(r=>ns.has(r.g));}
+  else if(filt==='bot15pop'){const tmp=[...baseRows].sort((a,b)=>a.pop-b.pop);const ns=new Set(tmp.slice(0,15).map(r=>r.g));baseRows=baseRows.filter(r=>ns.has(r.g));}
+
+  // Classify into 4 quadrants
+  const {rows,medX,medY}=classifyRows4(baseRows);
+
+  // Store for map
+  window._scatterRows=rows;
+  window._scatterSE=[sEff,eEff];
+  window._scatterSel=chartSel;
+  window._scatterMedX=medX;
+  window._scatterMedY=medY;
+  window._scatterXLabel=xLabel;
+  window._scatterYLabel=yLabel;
+
+  // Highlights
+  const topX=rows.reduce((a,b)=>b.x>a.x?b:a);
+  const topY=rows.reduce((a,b)=>b.y>a.y?b:a);
+  document.getElementById('t4hl').innerHTML=
+    `<div class="hl"><div class="hl-lab">${xLabel} leader</div>${topX.g}: ${xLabel} +${topX.x.toFixed(1)}% · ${yLabel} ${topX.y>=0?'+':''}${topX.y.toFixed(1)}%</div>`+
+    `<div class="hl teal"><div class="hl-lab">${yLabel} leader</div>${topY.g}: ${yLabel} +${topY.y.toFixed(1)}% · ${xLabel} ${topY.x>=0?'+':''}${topY.x.toFixed(1)}%</div>`+
+    `<div class="hl navy"><div class="hl-lab">Medians (all shown states)</div>${xLabel} median: ${medX>=0?'+':''}${medX.toFixed(1)}% &nbsp;·&nbsp; ${yLabel} median: ${medY>=0?'+':''}${medY.toFixed(1)}%</div>`;
+
+  // Build scatter datasets by quadrant
+  const byCat={Q1:[],Q2:[],Q3:[],Q4:[]};
+  rows.forEach(r=>byCat[r.cat].push({x:+r.x.toFixed(3),y:+r.y.toFixed(3),label:r.g,cat:r.cat,pop:r.pop,vmt:r.vmt,lm:r.lm}));
+  const datasets=['Q1','Q2','Q3','Q4'].map(cat=>({
+    label:qLabels[cat],
+    data:byCat[cat],
+    backgroundColor:Q_COLOR[cat]+'bb',
+    borderColor:Q_COLOR[cat],
+    borderWidth:1.5,
+    pointRadius:7,
+    pointHoverRadius:10
+  }));
+
+  // Median reference lines — defined fresh each render so closure captures current medX/medY
+  const medLinePlugin={
+    id:'medLines'+Date.now(),
+    afterDraw(chart){
+      const {ctx,chartArea:{top,bottom,left,right},scales:{x,y}}=chart;
+      ctx.save();
+      ctx.setLineDash([5,4]);
+      ctx.strokeStyle='rgba(60,80,110,.4)';
+      ctx.lineWidth=1.5;
+      const mx=x.getPixelForValue(medX);
+      if(mx>=left&&mx<=right){ctx.beginPath();ctx.moveTo(mx,top);ctx.lineTo(mx,bottom);ctx.stroke();}
+      const my=y.getPixelForValue(medY);
+      if(my>=top&&my<=bottom){ctx.beginPath();ctx.moveTo(left,my);ctx.lineTo(right,my);ctx.stroke();}
+      ctx.restore();
+    }
+  };
+
+  dc('c4scatter');
+  const canvas=document.getElementById('c4scatter');
+  chartReg['c4scatter']=new Chart(canvas,{
+    type:'scatter',
+    data:{datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{title:{display:true,text:xLabel,color:'#3d4a5c',font:{size:12,weight:'500'}},
+           ticks:{color:'#6b7a90',font:{size:10},callback:v=>v+'%'},
+           grid:{color:'#e8eaf0'},
+           afterDataLimits(scale){const pad=Math.max(1,Math.abs(scale.max-scale.min)*0.08);scale.min-=pad;scale.max+=pad;}
+        },
+        y:{title:{display:true,text:yLabel,color:'#3d4a5c',font:{size:12,weight:'500'}},
+           ticks:{color:'#6b7a90',font:{size:10},callback:v=>v+'%'},
+           grid:{color:'#e8eaf0'},
+           afterDataLimits(scale){const pad=Math.max(1,Math.abs(scale.max-scale.min)*0.08);scale.min-=pad;scale.max+=pad;}
+        }
+      }
+    },
+    plugins:[medLinePlugin]
+  });
+
+  // Tooltip
+  const stt=document.getElementById('scattertt');
+  canvas.onmousemove=function(evt){
+    const chart=chartReg['c4scatter'];
+    if(!chart)return;
+    const pts=chart.getElementsAtEventForMode(evt,'nearest',{intersect:true,radius:12},false);
+    if(!pts.length){stt.style.display='none';return;}
+    const pt=pts[0];
+    const ds=chart.data.datasets[pt.datasetIndex];
+    const d=ds.data[pt.index];
+    stt.style.display='block';
+    stt.style.left=(evt.clientX+16)+'px';
+    stt.style.top=(evt.clientY-10)+'px';
+    const clr=ds.borderColor;
+    stt.innerHTML=
+      `<div style="font-weight:600;font-size:13px;margin-bottom:5px;border-bottom:1px solid rgba(255,255,255,.25);padding-bottom:4px;display:flex;align-items:center;gap:7px">
+        <span style="width:10px;height:10px;border-radius:50%;background:${clr};display:inline-block;flex-shrink:0"></span>${d.label}
+      </div>
+      <div>${xLabel}: <strong>${d.x>=0?'+':''}${d.x.toFixed(2)}%</strong></div>
+      <div>${yLabel}: <strong>${d.y>=0?'+':''}${d.y.toFixed(2)}%</strong></div>
+      <div style="margin-top:5px;font-size:11px;color:rgba(255,255,255,.6)">${ds.label}</div>`;
+  };
+  canvas.onmouseleave=function(){stt.style.display='none';};
+
+  // Update map subtitle
+  document.getElementById('t4mapsub').textContent=
+    `Green = ${xLabel} above · ${yLabel} above median  ·  Blue = ${xLabel} above · ${yLabel} below  ·  Orange = ${xLabel} below · ${yLabel} above  ·  Red = ${xLabel} below · ${yLabel} below median`;
+
+  renderMap(4);
+}
+
+// ---- MAPS ----
+let mapTopoCache=null;
+const STATE_NAME_MAP={"Alabama":"Alabama","Alaska":"Alaska","Arizona":"Arizona","Arkansas":"Arkansas","California":"California","Colorado":"Colorado","Connecticut":"Connecticut","Delaware":"Delaware","Florida":"Florida","Georgia":"Georgia","Hawaii":"Hawaii","Idaho":"Idaho","Illinois":"Illinois","Indiana":"Indiana","Iowa":"Iowa","Kansas":"Kansas","Kentucky":"Kentucky","Louisiana":"Louisiana","Maine":"Maine","Maryland":"Maryland","Massachusetts":"Massachusetts","Michigan":"Michigan","Minnesota":"Minnesota","Mississippi":"Mississippi","Missouri":"Missouri","Montana":"Montana","Nebraska":"Nebraska","Nevada":"Nevada","New Hampshire":"New Hampshire","New Jersey":"New Jersey","New Mexico":"New Mexico","New York":"New York","North Carolina":"North Carolina","North Dakota":"North Dakota","Ohio":"Ohio","Oklahoma":"Oklahoma","Oregon":"Oregon","Pennsylvania":"Pennsylvania","Rhode Island":"Rhode Island","South Carolina":"South Carolina","South Dakota":"South Dakota","Tennessee":"Tennessee","Texas":"Texas","Utah":"Utah","Vermont":"Vermont","Virginia":"Virginia","Washington":"Washington","West Virginia":"West Virginia","Wisconsin":"Wisconsin","Wyoming":"Wyoming"};
+
+function setMapMode(mapId,mode){
+  mapModes[mapId]=mode;
+  for(let i=0;i<6;i++){const b=document.getElementById('m'+mapId+'b'+i);if(b)b.classList.toggle('active',i===mode);}
+  renderMap(mapId);
+}
+
+function renderMap(mapId){
+  const container=document.getElementById('map'+mapId);
+  if(!container)return;
+  if(!mapTopoCache){
+    d3.json('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json').then(us=>{
+      mapTopoCache=us;
+      drawMap(mapId,container,us);
+    });
+  } else {
+    drawMap(mapId,container,mapTopoCache);
+  }
+}
+
+function getMapData(mapId){
+  const mode=mapModes[mapId]||0;
+  if(mapId===1){
+    let yi=parseInt(document.getElementById('m1yr').value);
+    const lmNote=document.getElementById('m1lmnote');
+    if(mode===2){
+      // Lane Miles capped at 2024 (index 14)
+      const capped=yi>LM_MAX_IDX;
+      if(capped)yi=LM_MAX_IDX;
+      lmNote.style.display=capped?'block':'none';
+    } else {
+      lmNote.style.display='none';
+    }
+    document.getElementById('m1yrl').textContent=YRS[yi];
+    if(mode===0){
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=POP[g][yi];});
+      return {vals,label:'Population',fmt:v=>(v/1e6).toFixed(2)+'M',scheme:d3.schemeBlues[7]};
+    } else if(mode===1){
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=VMT[g][yi];});
+      return {vals,label:'VMT (M miles)',fmt:v=>v.toLocaleString(),scheme:d3.schemeOranges[7]};
+    } else {
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=LM[g][yi]||0;});
+      return {vals,label:'Lane Miles',fmt:v=>v.toLocaleString(),scheme:d3.schemeGreens[7]};
+    }
+  }
+  if(mapId===2){
+    let yi=parseInt(document.getElementById('m2yr').value);
+    const lmNote=document.getElementById('m2lmnote');
+    if(mode===2||mode===3){
+      const capped=yi>LM_MAX_IDX;
+      if(capped)yi=LM_MAX_IDX;
+      lmNote.style.display=capped?'block':'none';
+    } else {
+      lmNote.style.display='none';
+    }
+    document.getElementById('m2yrl').textContent=YRS[yi];
+    if(mode===0){
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=Math.round(vmtpc(g,yi));});
+      return {vals,label:'Miles/person',fmt:v=>v.toLocaleString(),scheme:d3.schemeOranges[7]};
+    } else if(mode===1){
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=POP[g][yi];});
+      return {vals,label:'Population',fmt:v=>(v/1e6).toFixed(2)+'M',scheme:d3.schemeBlues[7]};
+    } else if(mode===2){
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=lmpc(g,yi)||0;});
+      return {vals,label:'LM per 1,000 persons',fmt:v=>v.toFixed(3),scheme:d3.schemeGreens[7]};
+    } else {
+      const vals={};STATE_GEOS.forEach(g=>{vals[g]=vmtlm(g,yi)||0;});
+      return {vals,label:'Miles per lane mile',fmt:v=>v!=null?v.toFixed(1):'N/A',scheme:d3.schemePurples[7]};
+    }
+  }
+  if(mapId===3){
+    const [s,e]=getR(2);
+    const mode3=mapModes[3]||0;
+    const lmNote=document.getElementById('m3lmnote');
+    const lmE=Math.min(e,LM_MAX_IDX);
+    const lmS=Math.min(s,LM_MAX_IDX);
+    const isLmMode=mode3===3||mode3===4||mode3===5;
+    if(lmNote) lmNote.style.display=isLmMode?'block':'none';
+    if(mode3===0){const vals={};STATE_GEOS.forEach(g=>{vals[g]=(POP[g][e]-POP[g][s])/POP[g][s]*100;});return {vals,label:'Pop % Δ',fmt:v=>v.toFixed(1)+'%',diverging:true};}
+    if(mode3===1){const vals={};STATE_GEOS.forEach(g=>{vals[g]=(VMT[g][e]-VMT[g][s])/VMT[g][s]*100;});return {vals,label:'VMT % Δ',fmt:v=>v.toFixed(1)+'%',diverging:true};}
+    if(mode3===2){const vals={};STATE_GEOS.forEach(g=>{vals[g]=(vmtpc(g,e)-vmtpc(g,s))/vmtpc(g,s)*100;});return {vals,label:'VMT/cap % Δ',fmt:v=>v.toFixed(1)+'%',diverging:true};}
+    if(mode3===3){const vals={};STATE_GEOS.forEach(g=>{const a=LM[g][lmS],b=LM[g][lmE];vals[g]=a&&b?(b-a)/a*100:0;});return {vals,label:`LM % Δ (${YRS[lmS]}–${YRS[lmE]})`,fmt:v=>v.toFixed(1)+'%',diverging:true};}
+    if(mode3===4){const vals={};STATE_GEOS.forEach(g=>{const a=lmpc(g,lmS),b=lmpc(g,lmE);vals[g]=a&&b?(b-a)/a*100:0;});return {vals,label:`LM/cap % Δ (${YRS[lmS]}–${YRS[lmE]})`,fmt:v=>v.toFixed(1)+'%',diverging:true};}
+    if(mode3===5){const vals={};STATE_GEOS.forEach(g=>{const a=vmtlm(g,lmS),b=vmtlm(g,lmE);vals[g]=a&&b?(b-a)/a*100:0;});return {vals,label:`VMT/LM % Δ (${YRS[lmS]}–${YRS[lmE]})`,fmt:v=>v.toFixed(1)+'%',diverging:true};}
+  }
+  if(mapId===4){
+    const [sEff,eEff]=window._scatterSE||getR(3);
+    const chartSel=window._scatterSel||'pv';
+    const xLabel=window._scatterXLabel||'Pop % Δ';
+    const yLabel=window._scatterYLabel||'VMT % Δ';
+    const allRows=STATE_GEOS.map(g=>{
+      const pop=(POP[g][eEff]-POP[g][sEff])/POP[g][sEff]*100;
+      const vmt=(VMT[g][eEff]-VMT[g][sEff])/VMT[g][sEff]*100;
+      const lmS=LM[g][sEff],lmE=LM[g][eEff];
+      const lm=lmS&&lmE?(lmE-lmS)/lmS*100:0;
+      const x=chartSel==='lmv'?lm:pop;
+      const y=chartSel==='plm'?lm:vmt;
+      return {g,x,y};
+    });
+    const {rows:classified}=classifyRows4(allRows);
+    const catMap={};classified.forEach(r=>{catMap[r.g]=r;});
+    const vals={};const qvals={};
+    STATE_GEOS.forEach(g=>{
+      const r=catMap[g]||{x:0,y:0,cat:'Q4'};
+      vals[g]=r.x;
+      qvals[g]=r.cat;
+    });
+    return {vals,qvals,label:'Quadrant',fmt:(v,g)=>{
+      const r=catMap[g];
+      if(!r)return 'N/A';
+      const ql=getQLabelSet(xLabel,yLabel);
+      return `${ql[r.cat]} | ${xLabel}: ${r.x>=0?'+':''}${r.x.toFixed(1)}% · ${yLabel}: ${r.y>=0?'+':''}${r.y.toFixed(1)}%`;
+    },quadrantMap:true};
+  }
+}
+
+function drawMap(mapId,container,us){
+  const mapData=getMapData(mapId);
+  const {vals,label,fmt,scheme,diverging,ratio,quadrantMap,qvals}=mapData;
+  container.querySelectorAll('svg').forEach(s=>s.remove());
+  const w=container.clientWidth||800,h=container.clientHeight||480;
+  const svg=d3.select(container).append('svg').attr('width',w).attr('height',h).attr('viewBox',`0 0 ${w} ${h}`);
+  const features=topojson.feature(us,us.objects.states).features;
+  const scale=Math.min(w*1.1, h*1.8);
+  const proj=d3.geoAlbersUsa().scale(scale).translate([w/2, h/2]);
+  const path=d3.geoPath(proj);
+  const allVals=Object.values(vals).filter(v=>isFinite(v));
+  const mn=d3.min(allVals),mx=d3.max(allVals);
+  let colorFn;
+  if(diverging){
+    const ext=Math.max(Math.abs(mn),Math.abs(mx));
+    colorFn=d3.scaleDiverging([-ext,0,ext],d3.interpolateRdYlGn);
+  } else if(ratio){
+    colorFn=d3.scaleDiverging([0,1,Math.max(mx,2)],d3.interpolateRdYlGn);
+  } else if(quadrantMap){
+    colorFn=null;// handled per-state below
+  } else {
+    const sc=scheme||d3.schemeBlues[7];
+    colorFn=d3.scaleQuantize([mn,mx],sc);
+  }
+  const tt=document.getElementById('tt'+mapId);
+  const g=svg.append('g');
+  g.selectAll('path').data(features).join('path')
+    .attr('d',path)
+    .attr('fill',d=>{const n=d.properties.name;if(quadrantMap&&qvals){return qvals[n]?Q_COLOR[qvals[n]]:'#d8dce4';}return vals[n]!=null&&isFinite(vals[n])?colorFn(vals[n]):'#d8dce4';})
+    .attr('stroke','#fff').attr('stroke-width',0.6)
+    .on('mousemove',(evt,d)=>{
+      const n=d.properties.name;
+      const v=vals[n];
+      tt.style.display='block';
+      tt.style.left=(evt.offsetX+12)+'px';
+      tt.style.top=(evt.offsetY-10)+'px';
+      tt.innerHTML=`<strong>${n}</strong><br>${label}: ${v!=null?(typeof fmt==='function'?fmt(v,n):'N/A'):'N/A'}`;
+    })
+    .on('mouseleave',()=>{tt.style.display='none';});
+  const zoom=d3.zoom().scaleExtent([0.5,12]).on('zoom',(evt)=>{g.attr('transform',evt.transform);});
+  svg.call(zoom);
+  svg.on('dblclick.zoom',null);
+  // reset button
+  container.querySelectorAll('.map-reset-btn').forEach(b=>b.remove());
+  const resetBtn=document.createElement('button');
+  resetBtn.className='map-reset-btn';
+  resetBtn.textContent='⟳ Reset';
+  resetBtn.style.cssText='position:absolute;top:10px;right:10px;background:white;border:1px solid #d8dce4;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;color:#3d4a5c;font-weight:500;z-index:10;';
+  resetBtn.onclick=()=>svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity);
+  container.appendChild(resetBtn);
+  // zoom hint
+  container.querySelectorAll('.map-hint').forEach(b=>b.remove());
+  const hint=document.createElement('div');
+  hint.className='map-hint';
+  hint.textContent='Scroll to zoom · Click & drag to pan · Double-click to zoom in';
+  hint.style.cssText='position:absolute;bottom:44px;right:10px;font-size:10px;color:#6b7a90;background:rgba(255,255,255,0.85);padding:3px 8px;border-radius:4px;pointer-events:none;';
+  container.appendChild(hint);
+  svg.on('dblclick',(evt)=>{
+    const [mx,my]=d3.pointer(evt);
+    svg.transition().duration(400).call(zoom.transform,d3.zoomIdentity.translate(w/2-mx*2,h/2-my*2).scale(2));
+  });
+  // legend
+  container.querySelectorAll('.map-legend').forEach(e=>e.remove());
+  const leg=document.createElement('div');
+  leg.className='map-legend';
+  if(quadrantMap){
+    const xLbl=window._scatterXLabel||'X';
+    const yLbl=window._scatterYLabel||'Y';
+    const ql=getQLabelSet(xLbl,yLbl);
+    leg.innerHTML='<div class="map-legend-title">Quadrant</div>'+
+      ['Q1','Q2','Q3','Q4'].map(q=>`<div style="display:flex;align-items:center;gap:5px;margin-top:3px"><span style="width:10px;height:10px;border-radius:50%;background:${Q_COLOR[q]};display:inline-block;flex-shrink:0;border:1px solid rgba(0,0,0,.15)"></span><span style="font-size:10px;color:#3d4a5c">${ql[q]}</span></div>`).join('');
+  } else {
+    leg.innerHTML=`<div class="map-legend-title">${label}</div>
+      <div class="map-leg-bar">
+        <div class="map-leg-grad" style="background:${diverging||ratio?'linear-gradient(to right,#d7191c,#ffffbf,#1a9641)':scheme?'linear-gradient(to right,'+scheme[0]+','+scheme[6]+')':'linear-gradient(to right,#deebf7,#08306b)'}"></div>
+      </div>
+      <div class="map-leg-labels"><span>${fmt(mn)}</span><span>${fmt(mx)}</span></div>`;
+  }
+  container.appendChild(leg);
+}
+
+// ---- SWITCH TABS ----
+function switchTab(i){
+  document.querySelectorAll('.tbtn').forEach((b,j)=>b.classList.toggle('active',i===j));
+  document.querySelectorAll('.panel').forEach((p,j)=>p.classList.toggle('active',i===j));
+  if(i===1){renderTab1();renderMap(1);}
+  if(i===2){renderTab2();renderMap(2);}
+  if(i===3){renderTab3();}
+  if(i===4){renderTab4();}
+}
+
+function downloadExcel(type){
+  let data, label, source, filename, yrs;
+  if(type==='pop'){
+    data=POP; label='Population'; filename='us_state_population_2010_2025.csv'; yrs=YRS;
+    source='Source: U.S. Census Bureau Population Estimates Program (Vintage 2019 and NST-EST2025). July 1 annual estimates.';
+  } else if(type==='vmt'){
+    data=VMT; label='VMT (millions of miles)'; filename='us_state_vmt_2010_2025.csv'; yrs=YRS;
+    source='Source: FHWA Highway Statistics Table VM-2. Annual vehicle miles traveled all roads and streets.';
+  } else {
+    data=LM; label='Total Lane Miles'; filename='us_state_lane_miles_2010_2024.csv'; yrs=YRS.slice(0,15);
+    source='Source: FHWA Highway Statistics Table HM-60. Total lane miles by functional system. 2025 not yet published.';
+  }
+  let csv=label+' by State\n'+source+'\n\n';
+  csv+='State,'+yrs.join(',')+'\n';
+  Object.keys(data).forEach(g=>{
+    const row=type==='lm'?data[g].slice(0,15):data[g];
+    csv+='"'+g+'",'+row.map(v=>v!=null?v:'').join(',')+'\n';
+  });
+  triggerCSV(csv, filename);
+}
+
+// ---- Indexed chart CSV downloads ----
+function dlIndexed(tabId){
+  const [s,e]=getR(tabId-1);
+  const yrsSlice=YRS.slice(s,e+1);
+  const lmEnd=Math.min(e,LM_MAX_IDX);
+  let csv='', filename='';
+
+  if(tabId===1){
+    const geos=tabs[0].geos;
+    const i2Pop=true, i2Vpc=true, i2Lm=true; // Tab 1 always shows all 3 in indexed
+    csv='America in Motion — Indexed Trends (base=1.0)\nGeographies: '+geos.join(', ')+'\nBase year: '+YRS[s]+'\n\n';
+    csv+='Year,'+geos.flatMap(g=>[g+' Pop Index',g+' VMT Index',g+' Lane Miles Index']).join(',')+'\n';
+    yrsSlice.forEach((_,j)=>{
+      const yr=YRS[s+j];
+      csv+=yr+','+geos.flatMap(g=>{
+        const pb=POP[g][s], vb=VMT[g][s], lb=LM[g][s];
+        const lv=LM[g][s+j];
+        return [
+          pb?(POP[g][s+j]/pb).toFixed(4):'',
+          vb?(VMT[g][s+j]/vb).toFixed(4):'',
+          (lb&&lv!=null)?(lv/lb).toFixed(4):''
+        ];
+      }).join(',')+'\n';
+    });
+    filename='indexed_trends_'+YRS[s]+'_'+YRS[e]+'.csv';
+  } else {
+    // Tab 2 — respect checkboxes
+    const geos=tabs[1].geos;
+    const i2Pop=document.getElementById('i2_pop').checked;
+    const i2Vpc=document.getElementById('i2_vpc').checked;
+    const i2Lmpc=document.getElementById('i2_lmpc').checked;
+    const i2Vlm=document.getElementById('i2_vlm').checked;
+    const cols=[];
+    if(i2Pop) cols.push('Pop Index');
+    if(i2Vpc) cols.push('VMT/cap Index');
+    if(i2Lmpc) cols.push('LM/cap Index');
+    if(i2Vlm) cols.push('VMT/LM Index');
+    csv='America in Motion — Indexed Per Capita (base=1.0)\nGeographies: '+geos.join(', ')+'\nBase year: '+YRS[s]+'\n\n';
+    csv+='Year,'+geos.flatMap(g=>cols.map(c=>g+' '+c)).join(',')+'\n';
+    yrsSlice.forEach((_,j)=>{
+      const yr=YRS[s+j];
+      csv+=yr+','+geos.flatMap(g=>{
+        const pb=POP[g][s], vb=vmtpc(g,s), lb=lmpc(g,s), vb2=vmtlm(g,s);
+        const lv=lmpc(g,s+j), vv=vmtlm(g,s+j);
+        const vals=[];
+        if(i2Pop)  vals.push(pb?(POP[g][s+j]/pb).toFixed(4):'');
+        if(i2Vpc)  vals.push(vb?(vmtpc(g,s+j)/vb).toFixed(4):'');
+        if(i2Lmpc) vals.push((lb&&lv!=null)?(lv/lb).toFixed(4):'');
+        if(i2Vlm)  vals.push((vb2&&vv!=null)?(vv/vb2).toFixed(4):'');
+        return vals;
+      }).join(',')+'\n';
+    });
+    filename='indexed_per_capita_'+YRS[s]+'_'+YRS[e]+'.csv';
+  }
+  triggerCSV(csv, filename);
+}
+
+// ---- Map PNG download ----
+function dlMap(mapId){
+  const container=document.getElementById('map'+mapId);
+  if(!container) return;
+  const svg=container.querySelector('svg');
+  if(!svg){alert('Map not yet loaded — please wait a moment and try again.');return;}
+
+  // Get map label for filename
+  const mode=mapModes[mapId]||0;
+  const modeData=getMapData(mapId);
+  const label=(modeData&&modeData.label?modeData.label:'map').replace(/[^a-z0-9]+/gi,'_').toLowerCase();
+  const filename='map_'+label+'_tab'+mapId+'.png';
+
+  // Serialize SVG with white background
+  const svgClone=svg.cloneNode(true);
+  const w=svg.getBoundingClientRect().width||900;
+  const h=svg.getBoundingClientRect().height||480;
+  svgClone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  svgClone.setAttribute('width',w);
+  svgClone.setAttribute('height',h);
+
+  // Add white background rect
+  const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+  bg.setAttribute('width',w); bg.setAttribute('height',h); bg.setAttribute('fill','#f5f6f9');
+  svgClone.insertBefore(bg,svgClone.firstChild);
+
+  const svgStr=new XMLSerializer().serializeToString(svgClone);
+  const svgDataUrl='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgStr);
+  const img=new Image();
+  img.onload=function(){
+    const canvas=document.createElement('canvas');
+    canvas.width=w*2; canvas.height=h*2;
+    const ctx=canvas.getContext('2d');
+    ctx.scale(2,2);
+    ctx.drawImage(img,0,0);
+    const a=document.createElement('a');
+    a.href=canvas.toDataURL('image/png');
+    a.download=filename; a.click();
+  };
+  img.src=svgDataUrl;
+}
+
+function triggerCSV(csv, filename){
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download=filename; a.click();
+}
+
+// ---- Per-chart CSV downloads ----
+function dlChart(chartId){
+  const [s,e]=getR(chartId-1);
+  const yrsSlice=YRS.slice(s,e+1);
+  let csv='', filename='';
+
+  if(chartId===1){
+    // Tab 1 — all three metrics for selected geos
+    const geos=tabs[0].geos;
+    const lmE=Math.min(e,LM_MAX_IDX);
+    csv='America in Motion — Trends Data\nGeographies: '+geos.join(', ')+'\nYears: '+YRS[s]+'–'+YRS[e]+'\n\n';
+    csv+='Year,'+geos.flatMap(g=>[g+' Population',g+' VMT (M miles)',g+' Lane Miles']).join(',')+'\n';
+    yrsSlice.forEach((_,j)=>{
+      const yr=YRS[s+j];
+      csv+=yr+','+geos.flatMap(g=>[
+        POP[g][s+j]||'',
+        VMT[g][s+j]||'',
+        s+j<=LM_MAX_IDX?(LM[g][s+j]||''):''
+      ]).join(',')+'\n';
+    });
+    filename='trends_'+YRS[s]+'_'+YRS[e]+'.csv';
+  } else if(chartId===2){
+    // Tab 2 — all four per-capita metrics for selected geos
+    const geos=tabs[1].geos;
+    const lmE=Math.min(e,LM_MAX_IDX);
+    csv='America in Motion — Per Capita Data\nGeographies: '+geos.join(', ')+'\nYears: '+YRS[s]+'–'+YRS[e]+'\n\n';
+    csv+='Year,'+geos.flatMap(g=>[g+' Pop',g+' VMT/cap (mi/person)',g+' LM/cap (per 1k)',g+' VMT/LM (mi/LM)']).join(',')+'\n';
+    yrsSlice.forEach((_,j)=>{
+      const yr=YRS[s+j];
+      csv+=yr+','+geos.flatMap(g=>{
+        const lv=s+j<=LM_MAX_IDX;
+        return [
+          POP[g][s+j]||'',
+          vmtpc(g,s+j).toFixed(1),
+          lv?(lmpc(g,s+j)||0).toFixed(4):'',
+          lv?(vmtlm(g,s+j)||0).toFixed(2):''
+        ];
+      }).join(',')+'\n';
+    });
+    filename='per_capita_'+YRS[s]+'_'+YRS[e]+'.csv';
+  } else if(chartId===3){
+    // Tab 3 — all shown rows and all metrics
+    const [s3,e3]=getR(2);
+    const lmE=Math.min(e3,LM_MAX_IDX);
+    const lmS=Math.min(s3,LM_MAX_IDX);
+    csv='America in Motion — State Comparison\nYears: '+YRS[s3]+'–'+YRS[e3]+' (Lane Miles: '+YRS[lmS]+'–'+YRS[lmE]+')\n\n';
+    csv+='State,Pop % Δ,VMT % Δ,VMT/cap % Δ,Lane Miles % Δ,LM/cap % Δ,VMT/LM % Δ\n';
+    const allGeos=['United States',...STATE_GEOS];
+    allGeos.forEach(g=>{
+      const pop=((POP[g][e3]-POP[g][s3])/POP[g][s3]*100).toFixed(2);
+      const vmt=((VMT[g][e3]-VMT[g][s3])/VMT[g][s3]*100).toFixed(2);
+      const vpc=((vmtpc(g,e3)-vmtpc(g,s3))/vmtpc(g,s3)*100).toFixed(2);
+      const lmRaw=LM[g][lmS],lmRawE=LM[g][lmE];
+      const lm=lmRaw&&lmRawE?((lmRawE-lmRaw)/lmRaw*100).toFixed(2):'';
+      const lmpcS=lmpc(g,lmS),lmpcE=lmpc(g,lmE);
+      const lmpcV=lmpcS&&lmpcE?((lmpcE-lmpcS)/lmpcS*100).toFixed(2):'';
+      const vlmS=vmtlm(g,lmS),vlmE=vmtlm(g,lmE);
+      const vlm=vlmS&&vlmE?((vlmE-vlmS)/vlmS*100).toFixed(2):'';
+      csv+='"'+g+'",'+[pop,vmt,vpc,lm,lmpcV,vlm].join(',')+'\n';
+    });
+    filename='state_comparison_'+YRS[s3]+'_'+YRS[e3]+'.csv';
+  } else if(chartId===4){
+    // Tab 4 — scatter data for all states
+    const [s4,e4]=getR(3);
+    const chartSel=document.getElementById('t4chartsel').value;
+    const eEff=(['plm','lmv'].includes(chartSel))?Math.min(e4,LM_MAX_IDX):e4;
+    const sEff=(['plm','lmv'].includes(chartSel))?Math.min(s4,LM_MAX_IDX):s4;
+    const xLbl=window._scatterXLabel||'X';
+    const yLbl=window._scatterYLabel||'Y';
+    csv='America in Motion — Scatter Plot Data\nChart: '+xLbl+' vs '+yLbl+'\nYears: '+YRS[sEff]+'–'+YRS[eEff]+'\n\n';
+    csv+='State,'+xLbl+','+yLbl+',Quadrant\n';
+    STATE_GEOS.forEach(g=>{
+      const pop=(POP[g][eEff]-POP[g][sEff])/POP[g][sEff]*100;
+      const vmt=(VMT[g][eEff]-VMT[g][sEff])/VMT[g][sEff]*100;
+      const lmA=LM[g][sEff],lmB=LM[g][eEff];
+      const lm=lmA&&lmB?(lmB-lmA)/lmA*100:0;
+      const x=chartSel==='lmv'?lm:pop;
+      const y=chartSel==='plm'?lm:vmt;
+      const quad=window._scatterRows?((window._scatterRows.find(r=>r.g===g)||{}).cat||''):'';
+      csv+='"'+g+'",'+x.toFixed(2)+','+y.toFixed(2)+','+quad+'\n';
+    });
+    filename='scatter_'+xLbl.replace(/ /g,'_')+'_vs_'+yLbl.replace(/ /g,'_')+'_'+YRS[sEff]+'_'+YRS[eEff]+'.csv';
+  }
+  triggerCSV(csv, filename);
+}
+
+// ---- INIT ----
+populateSels();
+renderPills(0);
+renderPills(1);
+// Home tab shown first — data tabs render on first visit only
+
+document.getElementById('m1yr').addEventListener('input',()=>renderMap(1));
+document.getElementById('m2yr').addEventListener('input',()=>renderMap(2));
+window.addEventListener('resize',()=>{
+  [1,2,3,4].forEach(id=>{const c=document.getElementById('map'+id);if(c&&mapTopoCache)drawMap(id,c,mapTopoCache);});
+});
+</script>
+</body>
+</html>
