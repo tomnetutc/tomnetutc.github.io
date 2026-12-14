@@ -1078,4 +1078,29 @@ try {
   document.querySelectorAll('[data-draw=tpanel],[data-draw=tbygroup],[data-draw=tarr],[data-draw=vchart]').forEach((el) => { try { cap(el); } catch (e) {} });
 })();
 </script>
+<script>
+(function () {
+  function ensure(el) {
+    let d = el.nextElementSibling && el.nextElementSibling.matches('details.tbl.pertbl') ? el.nextElementSibling : null;
+    const rows = el.__rows || [];
+    if (!el.querySelector('svg') || !rows.length) { if (d) d.hidden = true; return; }
+    if (!d) {
+      d = document.createElement('details'); d.className = 'tbl pertbl';
+      d.innerHTML = "<summary>Table with estimates and sample sizes</summary><div class='tw'><table><thead><tr></tr></thead><tbody></tbody></table></div>";
+      el.after(d);
+    }
+    d.hidden = false;
+    const multi = new Set(rows.map((r) => r.group)).size > 1;
+    const cols = (multi ? ['group'] : []).concat(['indicator', 'est', 'se', 'n_persons']);
+    const lab = { group: 'Group', indicator: 'Indicator', est: 'Estimate', se: 'SE', n_persons: rows[0] && rows[0].base === 'trips' ? 'Trips (n)' : rows[0] && rows[0].base === 'vehicles' ? 'Vehicles (n)' : rows[0] && rows[0].base === 'households' ? 'Households (n)' : 'Persons (n)' };
+    const hr = d.querySelector('thead tr'); hr.replaceChildren(...cols.map((c) => { const th = document.createElement('th'); th.textContent = lab[c]; if (['est', 'se', 'n_persons'].includes(c)) th.style.textAlign = 'right'; return th; }));
+    window.TX.tableRows(d.querySelector('tbody'), rows, cols);
+    d.querySelectorAll('tbody tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (['est', 'se', 'n_persons'].includes(cols[i])) td.style.textAlign = 'right'; }));
+  }
+  const orig = window.__dl;
+  window.__dl = function (n, el) { if (orig) orig(n, el); if (n === 'tpanel') { try { ensure(el); } catch (e) {} } };
+  document.querySelectorAll('[data-draw=tpanel]').forEach((el) => { try { ensure(el); } catch (e) {} });
+  document.querySelectorAll('tbody[data-draw=ttable]').forEach((tb) => { const d = tb.closest('details'); if (d && !tb.closest('.xgroup') && !tb.dataset.mode) d.style.display = 'none'; });
+})();
+</script>
 </body></html>
