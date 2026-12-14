@@ -865,7 +865,7 @@ dash.draw('ttable', (tb) => {
   window.__dl = function (n, el) {
     if (!CH.includes(n)) return;
     const old = el.querySelector(':scope > .dltools'); if (old) old.remove();
-    if (!el.__rows || !el.__rows.length) return;
+    if (!el.__rows || !el.__rows.length || !el.querySelector('svg')) return;
     const bar = document.createElement('div'); bar.className = 'dltools';
     const b1 = document.createElement('button'); b1.type = 'button'; b1.textContent = 'Download figure (PNG)';
     b1.addEventListener('click', () => png(el, b1));
