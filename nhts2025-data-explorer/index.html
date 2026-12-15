@@ -1200,4 +1200,17 @@ html[data-theme=dark] .nx nav.tabs::after{background:#161616}
     } catch (e) { console.warn('axis units', e); }
   };
 })();
+</script><script>
+(function () {
+  let NAT = null; // the tab bar's own position on the page, measured whenever it is not stuck to the top
+  const nav = () => document.querySelector('.nx nav.tabs');
+  const measure = () => { const n = nav(); if (!n) return; const r = n.getBoundingClientRect(); if (r.top > 0.5) NAT = r.top + window.scrollY; };
+  window.addEventListener('scroll', measure, { passive: true }); window.addEventListener('resize', measure); window.addEventListener('load', measure); measure();
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest && e.target.closest('nav.tabs [data-tab]'); if (!b) return;
+    let top = NAT; if (top == null) { const p = nav().previousElementSibling; top = p ? p.getBoundingClientRect().bottom + window.scrollY : 0; }
+    const go = function () { if (window.scrollY > top) window.scrollTo({ top: top, behavior: 'auto' }); };
+    requestAnimationFrame(function () { go(); requestAnimationFrame(go); });
+  });
+})();
 </script></body></html>
