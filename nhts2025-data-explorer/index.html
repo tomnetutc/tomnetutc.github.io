@@ -1123,4 +1123,69 @@ try {
     requestAnimationFrame(function () { fix(); requestAnimationFrame(fix); }); setTimeout(fix, 120);
   }, true);
 })();
+</script><style>
+.nx nav.tabs{position:sticky}
+.nx nav.tabs::after{content:'';position:absolute;left:0;right:0;top:100%;height:10px;background:var(--color-bg,#fff)}
+html[data-theme=dark] .nx nav.tabs::after{background:#161616}
+.nx .stickybar{top:calc(var(--navh, 42px) + 10px)!important;margin-top:10px}
+.nx .kunit{display:inline;font-size:15px;font-weight:400;color:var(--color-fg-muted,#5c6670);margin-left:6px;letter-spacing:0}
+.nx svg text.axt{font-size:12px!important;fill:var(--color-fg-muted,#5c6670)}
+@media (max-width:700px){.nx nav.tabs::after{display:none}.nx .stickybar{margin-top:10px}}
+</style>
+<script>
+(function () {
+  // only measurement units get an axis title on topic tabs; counts (trips, deliveries, days) are already named by the chart title or menu
+  const NAMES = { miles: 'Miles', minutes: 'Minutes', hours: 'Hours', years: 'Years' };
+  const metric = () => { try { return NX.P().metric; } catch (e) { return ''; } };
+  const short = (m) => /minutes/i.test(m) ? 'Minutes' : /trips/i.test(m) ? 'Trips' : m;
+  const gmetric = () => { try { return NX.GP().metric; } catch (e) { return metric(); } };
+  const numeric = (t) => /^-?[\d.,]+%?$/.test(t.trim());
+  function decorate(svg, unitTitle, pct) {
+    if (svg.__ax) return; svg.__ax = 1;
+    const rects = [...svg.querySelectorAll('rect')].filter((r) => +r.getAttribute('height') > 0 && +r.getAttribute('width') > 0);
+    if (rects.length < 1) return;
+    const hs = rects.map((r) => +r.getAttribute('height')), ws = rects.map((r) => +r.getAttribute('width'));
+    const horiz = Math.max(...hs) - Math.min(...hs) < 0.6 && (rects.length === 1 || Math.max(...ws) - Math.min(...ws) > 0.6);
+    // value-axis tick labels: the axis group whose ticks are all numbers
+    const axes = [...svg.querySelectorAll('g')].filter((g) => g.querySelector(':scope > .tick'));
+    const vax = axes.find((g) => { const t = [...g.querySelectorAll('.tick text')].map((x) => x.textContent); return t.length > 1 && t.every(numeric); });
+    if (pct && vax) vax.querySelectorAll('.tick text').forEach((t) => { if (!/%$/.test(t.textContent)) t.textContent += '%'; });
+    if (pct || !unitTitle) return;
+    const NS = 'http://www.w3.org/2000/svg', H = +svg.getAttribute('height'), W = +svg.getAttribute('width');
+    if (!H || !W) return;
+    const tx = document.createElementNS(NS, 'text'); tx.setAttribute('class', 'axt'); tx.textContent = unitTitle;
+    if (horiz) {
+      svg.setAttribute('height', H + 18);
+      const r0 = Math.min(...rects.map((r) => +r.getAttribute('x'))), r1 = W - 50;
+      tx.setAttribute('x', (r0 + r1) / 2); tx.setAttribute('y', H + 12); tx.setAttribute('text-anchor', 'middle');
+    } else {
+      const g = document.createElementNS(NS, 'g'); g.setAttribute('transform', 'translate(0,18)');
+      while (svg.firstChild) g.appendChild(svg.firstChild); svg.appendChild(g); svg.setAttribute('height', H + 18);
+      tx.setAttribute('x', 0); tx.setAttribute('y', 11); tx.setAttribute('text-anchor', 'start');
+    }
+    svg.appendChild(tx);
+  }
+  function unitOf(el, svg) {
+    const rows = el.__rows || []; const u = [...new Set(rows.map((r) => r.unit).filter((x) => x && x !== '%'))];
+    const texts = [...svg.querySelectorAll('text')].map((t) => t.textContent);
+    if (texts.some((t) => /\d%$/.test(t))) return { pct: true };
+    const t = u.length === 1 ? (NAMES[u[0]] || '') : ''; const sec = el.closest('section'); const h = sec && sec.querySelector('h2,h3,h4');
+    return { pct: false, title: t && !(h && h.textContent.toLowerCase().includes(u[0])) ? t : '' };
+  }
+  const prev = window.__dl;
+  window.__dl = function (n, el) {
+    if (prev) prev(n, el);
+    try {
+      if (n === 'kpi') {
+        const m = metric(); if (!m || /^%/.test(m)) return;
+        const k = document.createElement('span'); k.className = 'kunit'; k.textContent = /minutes/i.test(m) ? 'min' : short(m).toLowerCase(); el.appendChild(k);
+      } else if (n === 'hchart' || n === 'vchart') {
+        const m = n === 'vchart' ? gmetric() : metric();
+        el.querySelectorAll('svg').forEach((s) => decorate(s, /^%/.test(m) ? '' : m, /^%/.test(m)));
+      } else if (n === 'tpanel' || n === 'tbygroup' || n === 'tarr') {
+        el.querySelectorAll('svg').forEach((s) => { const u = unitOf(el, s); decorate(s, u.title, u.pct); });
+      }
+    } catch (e) { console.warn('axis units', e); }
+  };
+})();
 </script></body></html>
