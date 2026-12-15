@@ -36,7 +36,7 @@ window.dash=(function(){
 })();
 </script>
 <link rel='preconnect' href='https://fonts.googleapis.com'><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Condensed:wght@700&display=swap'>
-<style>html body .nx svg text{font-size:12px}</style></head><body>
+<style>html body .nx svg text{font-size:12px}</style><style>.nx .titlerow{margin-left:0!important;margin-right:0!important;padding-left:0!important;padding-right:0!important}.nx .titlerow>.hlogos{box-sizing:border-box}</style></head><body>
 <style>
 .nx{font-family:var(--font-anthropic-sans);color:var(--color-fg)}
 .nx h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:var(--cds-font-size-title);margin:0 0 var(--cds-gap-sm)}
@@ -454,8 +454,8 @@ dash.draw('hchart', (el) => {
   const cats = el.dataset.dim === 'Mode' ? NX.MODES : NX.PURP;
   const rows = [];
   cats.forEach((c, j) => srcs.forEach((s, i) => { const r = m.get(NX.key(s, p.grp, p.wt, c, p.metric)); if (r) rows.push({ c, j, s, i, r, est: +r.est, se: +r.se }); })); el.__rows = rows.map((d) => d.r);
-  const W = Math.max(280, el.clientWidth || 600), ml = Math.min(170, Math.max(96, W * 0.3)), mr = 46, mt = 4, mb = 26, bh = 11, gap = 3;
-  const grp = srcs.length * (bh + gap) + 10, H = mt + mb + cats.length * grp;
+  const W = Math.max(280, el.clientWidth || 600), ml = Math.min(170, Math.max(96, W * 0.3)), mr = 46, mt = 4, mb = 26, bh = 15, gap = 3;
+  const grp = srcs.length * (bh + gap) + 14, H = mt + mb + cats.length * grp;
   const x = d3.scaleLinear().domain([0, TX.head(d3.max(rows, (d) => d.est + 1.96 * d.se), p.metric.indexOf('%') === 0 ? '%' : '')]).nice().range([ml, W - mr]);
   const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', `${p.metric} by ${el.dataset.dim.toLowerCase()}, ${p.wt.toLowerCase()}, ${p.grp}`);
   svg.append('g').attr('transform', `translate(0,${H - mb})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - ml - mr) / 70)))).call(NX.axisStyle);
@@ -557,7 +557,7 @@ window.TX = (function () {
   function hbars(el, rows, aria, unit) {
     unit = unit || '%'; const pct = unit === '%'; const vlab = (v) => pct ? fmt(v, 1) + '%' : fmt(v, dp(unit, v));
     const t = NX.tip(el);
-    const W = Math.max(280, el.clientWidth || 600), ml = Math.min(240, Math.max(110, W * 0.38)), mr = 50, bh = 14, gap = 8, mt = 4, mb = 24;
+    const W = Math.max(280, el.clientWidth || 600), ml = Math.min(240, Math.max(110, W * 0.38)), mr = 50, bh = 20, gap = 10, mt = 4, mb = 24;
     const H = mt + mb + rows.length * (bh + gap);
     const max = d3.max(rows, (r) => +r.est + 1.96 * +r.se) || 1;
     const x = d3.scaleLinear().domain([0, TX.head(max, pct ? '%' : '')]).nice().range([ml, W - mr]);
@@ -566,12 +566,12 @@ window.TX = (function () {
     rows.forEach((r, i) => {
       const y = mt + i * (bh + gap), e = +r.est, s = +r.se, lo = Math.max(0, e - 1.96 * s), hi = pct ? Math.min(100, e + 1.96 * s) : e + 1.96 * s;
       const label = String(r.indicator).replace(/^% /, '').replace(/: mean trip (distance|duration) \((miles|minutes)\)$/, '');
-      const tx = svg.append('text').attr('x', ml - 6).attr('y', y + bh - 3).attr('text-anchor', 'end').text(label);
+      const tx = svg.append('text').attr('x', ml - 6).attr('y', y + bh / 2 + 4).attr('text-anchor', 'end').text(label);
       let lab = label; while (tx.node().getComputedTextLength() > ml - 10 && lab.length > 4) { lab = lab.slice(0, -2); tx.text(lab + '…'); }
       svg.append('rect').attr('x', x(0)).attr('y', y).attr('height', bh).attr('width', Math.max(0, x(e) - x(0))).style('fill', dash.colors[0])
         .on('pointermove', (ev) => t.show(ev, [label + ' · ' + r.group, vlab(e) + (pct ? '' : ' ' + unit), '95% CI ' + (pct ? fmt(lo, 1) + ' to ' + fmt(hi, 1) : fmt(lo, dp(unit, lo)) + ' to ' + fmt(hi, dp(unit, hi))), ({ trips: 'Trips ', vehicles: 'Vehicles ', households: 'Households ' }[r.base] || 'Persons ') + int(r.n_persons)])).on('pointerleave', () => t.hide());
       svg.append('line').attr('x1', x(lo)).attr('x2', x(hi)).attr('y1', y + bh / 2).attr('y2', y + bh / 2).style('stroke', 'var(--color-fg-muted)');
-      svg.append('text').attr('x', x(hi) + 4).attr('y', y + bh - 3).text(vlab(e));
+      svg.append('text').attr('x', x(hi) + 4).attr('y', y + bh / 2 + 4).text(vlab(e));
     });
   }
 
@@ -1113,4 +1113,14 @@ try {
   const orig = window.__dl; window.__dl = function (n, el) { if (orig) orig(n, el); document.querySelectorAll('details.tbl[open]').forEach(al); };
 })();
 </script>
-</body></html>
+<script>
+(function () {
+  document.documentElement.style.overflowAnchor = 'none';
+  document.addEventListener('change', function (e) {
+    const el = e.target; if (!el || el.tagName !== 'SELECT') return;
+    const top0 = el.getBoundingClientRect().top;
+    const fix = function () { if (!el.isConnected) return; const d = el.getBoundingClientRect().top - top0; if (Math.abs(d) > 1) window.scrollBy(0, d); };
+    requestAnimationFrame(function () { fix(); requestAnimationFrame(fix); }); setTimeout(fix, 120);
+  }, true);
+})();
+</script></body></html>
